@@ -1,0 +1,90 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScannedMediaItem {
+    pub local_identifier: String,
+    pub file_path: String,
+    pub file_name: String,
+    pub creation_date: f64,
+    pub media_type: String,
+    #[serde(default)]
+    pub file_size: u64,
+}
+
+#[cfg(target_os = "ios")]
+mod native {
+    use std::ffi::{c_char, c_void, CStr, CString};
+    use tokio::sync::oneshot;
+    type ScanCb = extern "C" fn(*const c_char, *mut c_void);
+    type DelCb = extern "C" fn(i32, *mut c_void);
+    extern "C" {
+        fn teledrive_ios_set_keep_screen_on(enabled: i32);
+        fn teledrive_ios_scan_new_media(
+            uploaded_json: *const c_char, include_videos: i32,
+            max_video_mb: f64, limit: i32, cb: ScanCb, ctx: *mut c_void);
+        fn teledrive_ios_delete_assets(ids_json: *const c_char, cb: DelCb, ctx: *mut c_void);
+        fn teledrive_ios_remove_temp_file(path: *const c_char);
+    }
+    extern "C" fn on_scan(ptr: *const c_char, ctx: *mut c_void) {
+        if ctx.is_null() { return; }
+        let tx = unsafe { Box::from_raw(ctx as *mut oneshot::Sender<String>) };
+        let s = if ptr.is_null() { "[]".into() }
+            else { unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned() };
+        let _ = tx.send(s);
+    }
+    extern "C" fn on_delete(ok: i32, ctx: *mut c_void) {
+        if ctx.is_null() { return; }
+        let tx = unsafe { Box::from_raw(ctx as *mut oneshot::Sender<bool>) };
+        let _ = tx.send(ok != 0);
+    }
+    pub fn keep_on(enabled: bool) { unsafe { teledrive_ios_set_keep_screen_on(enabled as i32) } }
+    pub async fn scan(uploaded: Vec<String>, videos: bool, max_mb: f64, limit: i32) -> String {
+        let json = serde_json::to_string(&uploaded).unwrap_or_else(|_| "[]".into());
+        let c = CString::new(json).unwrap_or_default();
+        let (tx, rx) = oneshot::channel::<String>();
+        unsafe { teledrive_ios_scan_new_media(c.as_ptr(), videos as i32, max_mb, limit,
+                                              on_scan, Box::into_raw(Box::new(tx)) as *mut c_void) };
+        rx.await.unwrap_or_else(|_| "[]".into())
+    }
+    pub async fn delete(ids: Vec<String>) -> bool {
+        let json = serde_json::to_string(&ids).unwrap_or_else(|_| "[]".into());
+        let c = CString::new(json).unwrap_or_default();
+        let (tx, rx) = oneshot::channel::<bool>();
+        unsafe { teledrive_ios_delete_assets(c.as_ptr(), on_delete,
+                                             Box::into_raw(Box::new(tx)) as *mut c_void) };
+        rx.await.unwrap_or(false)
+    }
+    pub fn remove_temp(path: String) {
+        if let Ok(c) = CString::new(path) { unsafe { teledrive_ios_remove_temp_file(c.as_ptr()) } }
+    }
+}
+
+#[tauri::command]
+pub fn ios_set_keep_screen_on(enabled: bool) {
+    #[cfg(target_os = "ios")] native::keep_on(enabled);
+    #[cfg(not(target_os = "ios"))] let _ = enabled;
+}
+
+#[tauri::command]
+pub async fn ios_scan_new_media(uploaded_ids: Vec<String>, include_videos: bool,
+                                max_video_size_mb: f64, limit: i32)
+    -> Result<Vec<ScannedMediaItem>, String> {
+    #[cfg(target_os = "ios")] {
+        let json = native::scan(uploaded_ids, include_videos, max_video_size_mb, limit).await;
+        return Ok(serde_json::from_str(&json).unwrap_or_default());
+    }
+    #[cfg(not(target_os = "ios"))] { let _ = (uploaded_ids, include_videos, max_video_size_mb, limit); Ok(vec![]) }
+}
+
+#[tauri::command]
+pub async fn ios_delete_backed_up_assets(asset_ids: Vec<String>) -> Result<bool, String> {
+    #[cfg(target_os = "ios")] return Ok(native::delete(asset_ids).await);
+    #[cfg(not(target_os = "ios"))] { let _ = asset_ids; Ok(false) }
+}
+
+#[tauri::command]
+pub fn ios_cleanup_temp_file(path: String) {
+    #[cfg(target_os = "ios")] native::remove_temp(path);
+    #[cfg(not(target_os = "ios"))] let _ = path;
+}
