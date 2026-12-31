@@ -47,6 +47,7 @@ import {
 import { open as tauriOpenDialog } from "@tauri-apps/plugin-dialog";
 import { useLicenseStore } from "@/stores/licenseStore";
 import { Button } from "@/components/ui/button";
+import IosAutoBackupPanel from "./IosAutoBackupPanel";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -1536,6 +1537,7 @@ export default function BackupSection() {
         </div>
       </div>
 
+      <IosAutoBackupPanel />
       {/* Footer explainer callout */}
       <div className="flex items-start sm:items-center gap-3.5 justify-between flex-wrap p-4 rounded-2xl bg-muted/60 border border-border/70 text-xs text-muted-foreground leading-relaxed">
         <div className="flex items-start gap-2.5 flex-1 min-w-[220px]">
