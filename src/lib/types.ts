@@ -49,6 +49,10 @@ export interface TeleFile {
   /** Client-side encryption metadata when stored in zero-knowledge E2EE mode. */
   enc?: TeleFileEncryption;
   starred?: boolean;
+  /** Folder colour (`#rrggbb`) for directory entries; synced in the index. */
+  color?: string;
+  /** Password-encrypted (.tdlock) file or locked folder; synced in the index. */
+  lock?: { v: 1; kind: "file" | "folder"; groupId?: string; canaryB64?: string };
   trashed?: boolean;
   archived?: boolean;
   lastOpenedAt?: number;

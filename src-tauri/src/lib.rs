@@ -11,6 +11,7 @@ use biometrics::{authenticate_device_owner, check_biometrics_available};
 mod desktop_settings;
 mod drag_out;
 mod ios_lazy_picker;
+mod ios_photo_backup;
 mod media_stream;
 #[cfg(feature = "native-mtproto")]
 mod mtproto;
@@ -3132,6 +3133,10 @@ pub fn run() {
             ios_lazy_picker::ios_pick_photos_lazy,
             ios_lazy_picker::ios_prepare_lazy_photo,
             ios_lazy_picker::ios_release_lazy_photo,
+            ios_photo_backup::ios_set_keep_screen_on,
+            ios_photo_backup::ios_scan_new_media,
+            ios_photo_backup::ios_delete_backed_up_assets,
+            ios_photo_backup::ios_cleanup_temp_file,
             media_stream::register_media_stream,
             media_stream::unregister_media_stream,
             media_stream::push_media_stream_chunk,

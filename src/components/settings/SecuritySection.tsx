@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useEncryptedLockEnabled, setEncryptedLockEnabled } from "@/lib/secure/lockSettings";
 
 export default function SecuritySection() {
   const { t } = useTranslation("settings");
@@ -33,6 +34,7 @@ export default function SecuritySection() {
   const updateSettings = useAppLockStore((s) => s.updateSettings);
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const encryptedLock = useEncryptedLockEnabled();
   const [passcodeFormat, setPasscodeFormat] = useState<"pin" | "alphanumeric">("pin");
 
   const handleToggleEnable = async () => {
@@ -362,6 +364,26 @@ export default function SecuritySection() {
           </div>
         </div>
       )}
+
+      <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-border/70">
+        <div>
+          <p className="text-sm font-medium">Encrypted lock</p>
+          <p className="text-xs text-muted-foreground">
+            Optional, off by default. When on, you can lock individual files/folders
+            with your own password (AES-GCM). Nothing is locked automatically.
+            Turning this off hides the lock options but never deletes or unlocks
+            already-encrypted items — they stay decryptable with their password.
+          </p>
+        </div>
+        <button type="button" role="switch" aria-checked={encryptedLock}
+          aria-label="Encrypted lock"
+          onClick={() => setEncryptedLockEnabled(!encryptedLock)}
+          className={cn("relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors",
+            encryptedLock ? "bg-[#0B57D0]" : "bg-slate-300 dark:bg-white/20")}>
+          <span className={cn("pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition",
+            encryptedLock ? "translate-x-4" : "translate-x-0")} />
+        </button>
+      </div>
 
       {/* Change Passcode Modal */}
       <ChangePasscodeDialog

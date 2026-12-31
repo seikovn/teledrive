@@ -15,6 +15,7 @@ const HomePage = lazy(() => import("./pages/HomePage"));
 const DriveBrowserPage = lazy(() => import("./pages/DriveBrowserPage"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
 const RecentPage = lazy(() => import("./pages/RecentPage"));
+const LinkedChatsPage = lazy(() => import("./pages/LinkedChatsPage"));
 const StarredPage = lazy(() => import("./pages/StarredPage"));
 const TrashPage = lazy(() => import("./pages/TrashPage"));
 const ArchivedPage = lazy(() => import("./pages/ArchivedPage"));
@@ -118,6 +119,7 @@ function GuestRoute({ children }: { children: React.ReactNode }) {
 }
 
 import { useTheme } from "./hooks/useTheme";
+import { runForegroundIosBackup } from "./lib/backup/iosAutoBackup";
 
 function App() {
   useTheme(); // Initialize theme logic
@@ -128,6 +130,7 @@ function App() {
   const { t } = useTranslation("drive");
   const [status, setStatus] = useState(() => t("splash.connecting"));
 
+  useEffect(() => { if (isAuthenticated) void runForegroundIosBackup().catch(() => {}); }, [isAuthenticated]);
   useEffect(() => {
     useSupportStore.getState().initFirstLaunch();
     // Register the WebDAV request bridge once; the listener stays alive for
@@ -277,6 +280,7 @@ function App() {
             <Route path="my-drive" element={<DriveBrowserPage root />} />
             <Route path="gallery" element={<GalleryPage />} />
             <Route path="recent" element={<RecentPage />} />
+            <Route path="linked-chats" element={<LinkedChatsPage />} />
             <Route path="starred" element={<StarredPage />} />
             <Route path="trash" element={<TrashPage />} />
             <Route path="archived" element={<ArchivedPage />} />

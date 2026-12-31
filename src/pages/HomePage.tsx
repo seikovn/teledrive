@@ -425,6 +425,7 @@ export default function HomePage() {
                           count,
                           defaultValue: count === 1 ? "1 item" : "{{count}} items",
                         })}
+                        color={folder.color}
                       />
                     </button>
                   );
