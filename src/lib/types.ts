@@ -33,6 +33,15 @@ export interface RemoteVaultMetadata {
   updatedAt: number;
 }
 
+/** PIN lock metadata: salted PBKDF2 hash only, never the PIN.
+ * App-level gate only — the file on Telegram is unchanged/unencrypted. */
+export interface TeleFilePinLock {
+  v: 1;
+  saltB64: string;
+  hashB64: string;
+  iterations: number;
+}
+
 export interface TeleFile {
   id: string;
   name: string;
@@ -49,6 +58,12 @@ export interface TeleFile {
   /** Client-side encryption metadata when stored in zero-knowledge E2EE mode. */
   enc?: TeleFileEncryption;
   starred?: boolean;
+  /** Folder colour (`#rrggbb`) for directory entries; synced in the index. */
+  color?: string;
+  /** Password-encrypted (.tdlock) file or locked folder; synced in the index. */
+  lock?: { v: 1; kind: "file" | "folder"; groupId?: string; canaryB64?: string };
+  /** Optional PIN lock (app-level only, file on Telegram unchanged). */
+  pinLock?: TeleFilePinLock;
   trashed?: boolean;
   archived?: boolean;
   lastOpenedAt?: number;

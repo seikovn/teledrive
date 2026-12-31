@@ -6,6 +6,8 @@ interface FolderIconProps extends React.SVGProps<SVGSVGElement> {
   size?: "sm" | "md" | "lg";
   /** Renders a calmer open-outline tint for empty folders using the same silhouette family. */
   empty?: boolean;
+  /** Folder colour (`#rrggbb`); overrides the theme tint. */
+  color?: string;
 }
 
 /**
@@ -17,6 +19,8 @@ export function FolderIcon({
   className,
   size = "md",
   empty = false,
+  color,
+  style,
   ...props
 }: FolderIconProps) {
   const sizeClasses = {
@@ -36,6 +40,7 @@ export function FolderIcon({
         viewBox="0 0 24 24"
         fill="none"
         aria-hidden="true"
+        style={color ? { color, ...style } : style}
         {...props}
       >
         <path
@@ -66,6 +71,7 @@ export function FolderIcon({
       viewBox="0 0 24 24"
       fill="none"
       aria-hidden="true"
+      style={color ? { color, ...style } : style}
       {...props}
     >
       {/* Back tab & spine */}
