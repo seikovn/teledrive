@@ -159,7 +159,35 @@ describe("Responsive UI & Display-Size Invariants", () => {
     expect(css).toContain("--mobile-dock-clearance");
     expect(mobileNavSrc).toContain("rounded-full");
     expect(mobileNavSrc).toContain("MOBILE_DOCK_SURFACE_CLASS");
-    expect(driveLayoutSrc).toContain("<MobileBottomNav action={<NewActionButton isFab />} />");
+    // No + FAB duplicating upload: 4 tabs only, center File upload kept,
+    // photo/folder upload reachable from the Files mobile header menu.
+    expect(driveLayoutSrc).toContain("<MobileBottomNav />");
+    expect(driveLayoutSrc).not.toContain("NewActionButton isFab");
+    expect(homePageSrc.match(/teledrive-trigger-upload/g)).toHaveLength(2);
+    expect(fileBrowserSrc).toContain("Mobile upload menu");
+    expect(fileBrowserSrc).toContain("triggerPhotoPicker");
+    expect(fileBrowserSrc).toContain("triggerFolderUpload");
+    // Home empty Recent mirrors Files empty state: File upload + Upload Folder + New Folder.
+    expect(homePageSrc).toContain("teledrive-trigger-folder-upload");
+    expect(homePageSrc).toContain('tf("browser.emptyState.uploadFolder"');
+    expect(homePageSrc).toContain('tf("browser.emptyState.newFolder"');
+    expect(homePageSrc).toContain('createFolder(name, "/")');
+    // Files empty state still wires all 3 actions.
+    expect(fileBrowserSrc).toContain('onUploadFiles={mode === "drive" ? triggerUpload : undefined}');
+    expect(fileBrowserSrc).toContain('onUploadFolder={mode === "drive" ? triggerFolderUpload : undefined}');
+    expect(fileBrowserSrc).toContain('onCreateFolder={mode === "drive" ? () => setCreateDialogOpen(true) : undefined}');
+    // Tab bar identical on every screen: Settings renders it in list AND
+    // section views, dock height never shrinks with keyboard/short viewport,
+    // tab-enter animation is opacity-only (transform would re-anchor fixed bars).
+    const settingsSrc = fs.readFileSync(path.join(ROOT_DIR, "src/pages/SettingsPage.tsx"), "utf8");
+    expect(settingsSrc).toContain("{isMobile && <MobileBottomNav />}");
+    expect(settingsSrc).not.toContain("!mobileShowContent && <MobileBottomNav");
+    expect(settingsSrc).toContain("pb-[calc(var(--mobile-dock-clearance)+1.5rem)]");
+    expect(css).not.toMatch(/@media \(max-height: 520px\) \{\s*:root \{\s*--mobile-nav-height/);
+    const tabEnter = css.slice(css.indexOf("@keyframes tabFadeThrough"), css.indexOf(".animate-tab-enter"));
+    expect(tabEnter).not.toContain("transform");
+    expect(mobileNavSrc).toContain("fixed bottom-[var(--mobile-dock-offset)]");
+    expect(mobileNavSrc).toContain("h-[var(--mobile-nav-height)]");
   });
 
   it("uses fluid Toast sizing on 320px screens, accessible dark border contrast, and non-blocking viewport zoom", () => {

@@ -9,6 +9,8 @@ interface FileIconProps {
   size?: "sm" | "md" | "lg";
   className?: string;
   bare?: boolean;
+  /** Folder colour for directory entries. */
+  color?: string;
 }
 
 interface GlyphTheme {
@@ -199,6 +201,7 @@ export const FileIcon = React.memo(function FileIcon({
   size = "md",
   className,
   bare = false,
+  color,
 }: FileIconProps) {
   const sizeClasses = {
     sm: "h-5 w-5",
@@ -207,12 +210,12 @@ export const FileIcon = React.memo(function FileIcon({
   };
 
   if (mime === "inode/directory" || mime === "application/x-directory") {
-    return <FolderIcon size={size} className={className} />;
+    return <FolderIcon size={size} className={className} color={color} />;
   }
 
   const iconType = getFileIconType(name, mime);
   if (iconType === "folder") {
-    return <FolderIcon size={size} className={className} />;
+    return <FolderIcon size={size} className={className} color={color} />;
   }
 
   const theme = GLYPH_THEMES[iconType];

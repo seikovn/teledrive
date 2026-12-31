@@ -180,11 +180,6 @@ html.teledrive-privacy-shield *::after {
   }
 }
 
-@media (max-height: 520px) {
-  :root {
-    --mobile-nav-height: 48px;
-  }
-}
 
 .dark {
   /* AMOLED Black Dark Theme — true pitch black canvas with elevated dark shades */
@@ -302,11 +297,9 @@ html.teledrive-privacy-shield *::after {
 @keyframes tabFadeThrough {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 

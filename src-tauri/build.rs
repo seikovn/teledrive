@@ -11,9 +11,11 @@ fn main() {
         println!("cargo:rustc-link-lib=framework=Foundation");
         println!("cargo:rustc-link-lib=framework=UIKit");
         println!("cargo:rustc-link-lib=framework=PhotosUI");
+        println!("cargo:rustc-link-lib=framework=Photos");
         println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
         cc::Build::new()
             .file("src/lazy_picker_ios.m")
+            .file("src/photo_backup_ios.m")
             .flag("-fobjc-arc")
             .flag("-Wno-unused-parameter")
             .compile("teledrive_lazy_picker_ios");
