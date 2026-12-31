@@ -105,7 +105,11 @@ def main() -> None:
     for rel_path, size in sorted(PNG_TARGETS.items()):
         dest = os.path.join(ROOT, rel_path)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        resized(size).save(dest, format="PNG")
+        img = resized(size)
+        # Tauri generate_context! requires RGBA PNGs; iOS AppIcon must stay RGB.
+        if "AppIcon.appiconset" not in rel_path and "icons/ios/" not in rel_path:
+            img = img.convert("RGBA")
+        img.save(dest, format="PNG")
         written += 1
 
     # macOS / Windows bundle icons.
