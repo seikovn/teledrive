@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { logger } from "@/lib/logger";
+import { distributeOtp } from "@/lib/telegram/otpInput";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -388,10 +389,18 @@ function OtpBox({
       <input
         ref={inputRef}
         type="text"
+        name="one-time-code"
         inputMode="numeric"
         pattern="[0-9]*"
-        maxLength={1}
-        autoComplete={index === 0 ? "one-time-code" : "off"}
+        // No maxLength: iOS one-time-code autofill inserts the whole code
+        // into the focused box in one change; maxLength={1} truncated it to
+        // a single digit before onChange could distribute it. Every box
+        // carries one-time-code so the keyboard suggestion works no matter
+        // which box has focus.
+        autoComplete="one-time-code"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
         enterKeyHint={index === totalDigits - 1 ? "done" : "next"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -1647,37 +1656,19 @@ export default function AuthPage() {
       window.clearTimeout(autoSubmitTimerRef.current);
       autoSubmitTimerRef.current = null;
     }
-    const digits = val.replace(/[^0-9]/g, "");
-    if (!digits) {
-      const next = [...otp];
-      next[index] = "";
-      setOtp(next);
-      return;
-    }
-
-    if (digits.length > 1) {
-      const next = [...otp];
-      for (let i = 0; i < digits.length && index + i < codeLength; i++) {
-        next[index + i] = digits[i];
-      }
-      setOtp(next);
-      const focusIndex = Math.min(index + digits.length, codeLength - 1);
-      otpRefs.current[focusIndex]?.focus();
-      if (!next.includes("")) {
-        scheduleVerify(next.join(""), 50);
-      }
-      return;
-    }
-
-    const next = [...otp];
-    next[index] = digits[0];
+    // Handles single-digit typing, paste, and iOS one-time-code autofill
+    // (whole code arriving in one change on the focused box).
+    const { otp: next, focusIndex, complete } = distributeOtp(
+      otp,
+      index,
+      val,
+      codeLength
+    );
     setOtp(next);
-
-    if (index < codeLength - 1) {
-      otpRefs.current[index + 1]?.focus();
+    if (val.replace(/[^0-9]/g, "")) {
+      otpRefs.current[focusIndex]?.focus();
     }
-
-    if (!next.includes("")) {
+    if (complete) {
       scheduleVerify(next.join(""), 50);
     }
   };

@@ -190,6 +190,8 @@ export interface UploadAdvancedOptions {
    * `client.sendFile()` so chunk 0 starts uploading immediately.
    */
   thumbPromise?: Promise<Uint8Array | null>;
+  /** Caption override (linked group/channel uploads); empty string = no caption. */
+  captionOverride?: string;
 }
 
 /**

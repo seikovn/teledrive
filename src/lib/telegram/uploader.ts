@@ -731,12 +731,15 @@ export async function uploadFileToTelegram(
             md5Checksum: "",
           });
 
-      const caption = buildUploadCaption({
-        folderPath,
-        fileName,
-        seg: i,
-        totalSegs,
-      });
+      const caption =
+        advanced?.captionOverride !== undefined
+          ? advanced.captionOverride
+          : buildUploadCaption({
+              folderPath,
+              fileName,
+              seg: i,
+              totalSegs,
+            });
 
       const finalizeLabel = "client.sendFile";
       const resolvedThumbBytes =
