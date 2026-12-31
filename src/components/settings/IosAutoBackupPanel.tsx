@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { getPlatform } from "@/lib/platform";
+import {
+  IosAutoBackupSettings, loadIosSettings, saveIosSettings, setIosAutoBackupEnabled,
+  fetchPostableChannels, ensureIosAutoBackup, smartCleanup, BackupProgress,
+  subscribeBackupProgress, pauseIosAutoBackup, resumeIosAutoBackup,
+  photoAuthStatus, openIosAppSettings, PhotoAuthStatus,
+} from "@/lib/backup/iosAutoBackup";
+
+/** Global progress/permission banner — visible anywhere in the app. */
+export function IosAutoBackupBanner() {
+  const [p, setP] = useState<BackupProgress | null>(null);
+  useEffect(() => subscribeBackupProgress(setP), []);
+  if (getPlatform() !== "ios" || !p) return null;
+  const bar = "fixed left-3 right-3 bottom-3 z-[9999] rounded-2xl border border-border bg-background/95 p-3 shadow-lg text-sm space-y-2";
+  if (p.auth === "denied" || p.auth === "restricted") return (
+    <div className={bar}>
+      <p>📷 TeleDrive chưa được cấp quyền ảnh nên chưa tự sao lưu được.
+        Vào Cài đặt iOS → TeleDrive → Ảnh → chọn “Tất cả ảnh”.</p>
+      <Button size="sm" onClick={openIosAppSettings}>Mở Cài đặt iOS</Button>
+    </div>);
+  if (p.waitingWifi && !p.running) return (
+    <div className={bar}><p>📷 Tự sao lưu ảnh đang chờ Wi-Fi (tắt “Chỉ khi Wi-Fi” trong Settings để chạy bằng 4G/5G).</p></div>);
+  if (!p.running && !p.paused) return null;
+  return (
+    <div className={bar}>
+      <p>{p.paused ? "⏸ Đã tạm dừng sao lưu ảnh" :
+        `📷 Đang tự sao lưu ảnh/video: ${p.current}/${p.total}`}
+        {p.currentFile ? ` — ${p.currentFile}` : ""}
+        {p.failed ? ` (lỗi ${p.failed})` : ""}</p>
+      {p.auth === "limited" && <p>Bạn đang cấp quyền “Ảnh đã chọn” nên chỉ sao lưu các ảnh đã chọn.
+        Muốn sao lưu toàn bộ: Cài đặt iOS → TeleDrive → Ảnh → “Tất cả ảnh”.</p>}
+      <div className="h-2 rounded bg-muted overflow-hidden">
+        <div className="h-full bg-primary transition-all"
+          style={{ width: p.total ? `${Math.min(100, (p.current / p.total) * 100)}%` : "0%" }} />
+      </div>
+      {p.paused
+        ? <Button size="sm" onClick={resumeIosAutoBackup}>Tiếp tục</Button>
+        : <Button size="sm" variant="outline" onClick={pauseIosAutoBackup}>Tạm dừng</Button>}
+    </div>);
+}
+
+export default function IosAutoBackupPanel() {
+  const [s, setS] = useState<IosAutoBackupSettings>(loadIosSettings());
+  const [channels, setChannels] = useState<{ id: string; title: string }[]>([]);
+  const [oled, setOled] = useState(false);
+  const [auth, setAuth] = useState<PhotoAuthStatus | null>(null);
+  const [progress, setProgress] = useState<BackupProgress | null>(null);
+  useEffect(() => { fetchPostableChannels().then(setChannels).catch(() => {}); }, []);
+  useEffect(() => { photoAuthStatus(false).then(setAuth); }, []);
+  useEffect(() => subscribeBackupProgress(setProgress), []);
+  const update = (patch: Partial<IosAutoBackupSettings>) => {
+    const next = { ...s, ...patch }; setS(next); saveIosSettings(next);
+  };
+  if (oled) return (
+    <div onClick={() => setOled(false)} style={{ position: "fixed", inset: 0,
+      background: "#000", color: "#666", zIndex: 99999, display: "flex",
+      flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+      <p>{progress?.running
+        ? `Đang sao lưu: ${progress.current}/${progress.total} (${progress.currentFile})`
+        : "Đã sao lưu xong"}</p>
+      <small>Chạm để thoát chế độ tiết kiệm pin</small>
+    </div>);
+  const row = "flex items-center gap-2 text-sm";
+  return (
+    <div className="p-4 rounded-2xl border border-border/70 space-y-3">
+      <h3 className="font-semibold">Tự động sao lưu ảnh/video iPhone</h3>
+      <p className="text-sm text-muted-foreground">
+        Mặc định bật: mở app, cho phép truy cập ảnh là toàn bộ ảnh/video tự tải lên,
+        không cần chọn thủ công. Đã tải rồi thì không tải lại.</p>
+      {(auth === "denied" || auth === "restricted") && (
+        <div className="text-sm space-y-2">
+          <p>⚠️ Chưa có quyền ảnh. Vào Cài đặt iOS → TeleDrive → Ảnh → “Tất cả ảnh”.</p>
+          <Button size="sm" onClick={openIosAppSettings}>Mở Cài đặt iOS</Button>
+        </div>)}
+      {auth === "limited" && <p className="text-sm">⚠️ Đang cấp quyền “Ảnh đã chọn”:
+        chỉ các ảnh đã chọn được sao lưu. Chọn “Tất cả ảnh” trong Cài đặt iOS để sao lưu toàn bộ.</p>}
+      <label className={row}><input type="checkbox" checked={s.enabled}
+        onChange={(e) => { setIosAutoBackupEnabled(e.target.checked); setS(loadIosSettings()); }} />
+        Tự động sao lưu khi mở app</label>
+      <label className={row}>Đích:
+        <select value={s.targetType === "saved" ? "saved" : s.targetChannelId}
+          onChange={(e) => e.target.value === "saved"
+            ? update({ targetType: "saved", targetChannelId: "", targetChannelTitle: "Saved Messages" })
+            : update({ targetType: "channel", targetChannelId: e.target.value,
+                targetChannelTitle: channels.find((c) => c.id === e.target.value)?.title || "" })}>
+          <option value="saved">Saved Messages</option>
+          {channels.map((c) => <option key={c.id} value={c.id}>Kênh: {c.title}</option>)}
+        </select></label>
+      <label className={row}><input type="checkbox" checked={s.includeVideos}
+        onChange={(e) => update({ includeVideos: e.target.checked })} />
+        Gồm video (tối đa {s.maxVideoSizeMB}MB)</label>
+      <label className={row}><input type="checkbox" checked={s.wifiOnly}
+        onChange={(e) => update({ wifiOnly: e.target.checked })} /> Chỉ khi Wi-Fi</label>
+      <label className={row}><input type="checkbox" checked={s.autoHashtag}
+        onChange={(e) => update({ autoHashtag: e.target.checked })} />
+        Hashtag #YYYY_MM #iPhone #Backup</label>
+      {progress?.running && <p className="text-sm">
+        Đang sao lưu {progress.current}/{progress.total}: {progress.currentFile}</p>}
+      <div className="flex gap-2 flex-wrap">
+        <Button size="sm" onClick={() => ensureIosAutoBackup()}>Sao lưu ngay</Button>
+        {progress?.running && !progress.paused &&
+          <Button size="sm" variant="outline" onClick={pauseIosAutoBackup}>Tạm dừng</Button>}
+        {progress?.paused &&
+          <Button size="sm" variant="outline" onClick={resumeIosAutoBackup}>Tiếp tục</Button>}
+        <Button size="sm" variant="outline" onClick={() => setOled(true)}>
+          Treo máy đêm (màn hình đen OLED)</Button>
+        {s.pendingDeleteIds.length > 0 && (
+          <Button size="sm" variant="destructive" onClick={async () => {
+            if (await smartCleanup()) setS(loadIosSettings());
+          }}>Xóa {s.pendingDeleteIds.length} ảnh đã backup</Button>)}
+      </div>
+    </div>);
+}
