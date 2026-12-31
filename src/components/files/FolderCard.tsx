@@ -13,6 +13,7 @@ interface FolderCardContentProps {
   itemCount: number;
   itemCountLabel: string;
   isSelected?: boolean;
+  color?: string;
 }
 
 /**
@@ -23,11 +24,13 @@ export function FolderCardContent({
   itemCount,
   itemCountLabel,
   isSelected = false,
+  color,
 }: FolderCardContentProps) {
   return (
     <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 pointer-events-none">
       <FolderIcon
         size="sm"
+        color={color}
         empty={itemCount === 0}
         className={cn(
           "h-5.5 w-5.5 shrink-0 transition-transform duration-200 group-hover:scale-105",

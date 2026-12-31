@@ -53,6 +53,12 @@
     "category": "Utility",
     "shortDescription": "Fast, unlimited cloud storage powered by Telegram",
     "longDescription": "TeleDrive is a modern, cross-platform desktop cloud storage client leveraging the Telegram API for secure, fast, and free storage.",
+    "iOS": {
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "TeleDrive needs access to your photo library to automatically back up your photos and videos to Telegram.",
+        "NSPhotoLibraryAddUsageDescription": "TeleDrive needs access to save downloaded photos to your library."
+      }
+    },
     "macOS": {
       "minimumSystemVersion": "10.15",
       "dmg": {
