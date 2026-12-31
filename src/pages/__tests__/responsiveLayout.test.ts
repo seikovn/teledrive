@@ -159,7 +159,23 @@ describe("Responsive UI & Display-Size Invariants", () => {
     expect(css).toContain("--mobile-dock-clearance");
     expect(mobileNavSrc).toContain("rounded-full");
     expect(mobileNavSrc).toContain("MOBILE_DOCK_SURFACE_CLASS");
-    expect(driveLayoutSrc).toContain("<MobileBottomNav action={<NewActionButton isFab />} />");
+    // No + FAB duplicating upload: 4 tabs only, center File upload kept,
+    // photo/folder upload reachable from the Files mobile header menu.
+    expect(driveLayoutSrc).toContain("<MobileBottomNav />");
+    expect(driveLayoutSrc).not.toContain("NewActionButton isFab");
+    expect(homePageSrc.match(/teledrive-trigger-upload/g)).toHaveLength(2);
+    expect(fileBrowserSrc).toContain("Mobile upload menu");
+    expect(fileBrowserSrc).toContain("triggerPhotoPicker");
+    expect(fileBrowserSrc).toContain("triggerFolderUpload");
+    // Home empty Recent mirrors Files empty state: File upload + Upload Folder + New Folder.
+    expect(homePageSrc).toContain("teledrive-trigger-folder-upload");
+    expect(homePageSrc).toContain('tf("browser.emptyState.uploadFolder"');
+    expect(homePageSrc).toContain('tf("browser.emptyState.newFolder"');
+    expect(homePageSrc).toContain('createFolder(name, "/")');
+    // Files empty state still wires all 3 actions.
+    expect(fileBrowserSrc).toContain('onUploadFiles={mode === "drive" ? triggerUpload : undefined}');
+    expect(fileBrowserSrc).toContain('onUploadFolder={mode === "drive" ? triggerFolderUpload : undefined}');
+    expect(fileBrowserSrc).toContain('onCreateFolder={mode === "drive" ? () => setCreateDialogOpen(true) : undefined}');
   });
 
   it("uses fluid Toast sizing on 320px screens, accessible dark border contrast, and non-blocking viewport zoom", () => {

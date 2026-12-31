@@ -21,6 +21,7 @@ import {
   Star,
   Sun,
   Trash,
+  UsersThree,
   Warning,
   WifiSlash,
   type IconWeight,
@@ -28,7 +29,6 @@ import {
 import { DriveSidebar } from "./DriveSidebar";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { computeStorageBreakdown } from "@/lib/files/storageBreakdown";
-import { NewActionButton } from "./NewActionButton";
 import { useAuthStore } from "@/stores/authStore";
 import { formatAccountInitials, formatAccountLabel } from "@/lib/telegram/accounts";
 import { useUIStore } from "@/stores/uiStore";
@@ -822,6 +822,7 @@ export default function DriveLayout() {
       { label: t("nav.myDrive"),           icon: HardDrives, path: "/drive/my-drive",  badge: totalCount, dropTarget: "nav:/drive/my-drive" },
       { label: t("nav.gallery", "Gallery"), icon: Images,    path: "/drive/gallery",   badge: null, dropTarget: null },
       { label: t("nav.recent"),            icon: Clock,      path: "/drive/recent",    badge: null, dropTarget: null },
+      { label: t("nav.linkedChats", "Linked chats"), icon: UsersThree, path: "/drive/linked-chats", badge: null, dropTarget: null },
       { label: t("nav.starred"),           icon: Star,       path: "/drive/starred",   badge: starredCount, dropTarget: "nav:/drive/starred" },
       { label: t("nav.archived"),          icon: Archive,    path: "/drive/archived",  badge: archivedCount, dropTarget: "nav:/drive/archived" },
       { label: t("nav.trash"),             icon: Trash,      path: "/drive/trash",     badge: trashCount, dropTarget: "nav:/drive/trash" },
@@ -1194,8 +1195,8 @@ export default function DriveLayout() {
         </main>
       </div>
 
-      {/* Bottom Dock (Mobile): Split floating 4-tab pill + paired circular `+` trigger */}
-      {isMobile && <MobileBottomNav action={<NewActionButton isFab />} />}
+      {/* Bottom Dock (Mobile): floating 4-tab pill */}
+      {isMobile && <MobileBottomNav />}
       {previewFile && (
         <Suspense fallback={null}>
           <FilePreviewModal
