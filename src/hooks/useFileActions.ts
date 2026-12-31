@@ -454,6 +454,23 @@ export function useFileActions() {
     }
   }, [getChannelId, t]);
 
+  const setFolderColor = useCallback(async (file: TeleFile, color: string | null) => {
+    try {
+      const channelId = await getChannelId();
+      const allFiles = useFileStore.getState().files;
+      const { applyFolderColor } = await import("@/lib/files/folderColor");
+      const updatedFiles = applyFolderColor(allFiles, file.id, color);
+      await applyOptimistic(channelId, updatedFiles, {
+        eventType: "folder.color",
+        eventPayload: { name: file.name },
+        skipRollbackOnHardError: true,
+      });
+    } catch (err: unknown) {
+      logger.error("Failed to set folder colour:", err);
+      toast.error(getErrorMessage(err, "Failed to set folder colour"));
+    }
+  }, [getChannelId]);
+
   const moveToTrash = useCallback(async (file: TeleFile) => {
     try {
       const channelId = await getChannelId();
@@ -838,6 +855,7 @@ export function useFileActions() {
     createFolder,
     renameFile,
     toggleStar,
+    setFolderColor,
     moveToTrash,
     restoreFromTrash,
     archiveFile,

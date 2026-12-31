@@ -403,6 +403,7 @@ const FolderGridCard = React.memo(function FolderGridCard({
           itemCount={itemCount}
           itemCountLabel={itemCountLabel}
           isSelected={isSelected}
+          color={folder.color}
         />
         <div
           className={cn(
@@ -676,7 +677,7 @@ const FileListRow = React.memo(function FileListRow({
         </td>
         <td className="py-2 sm:py-3 px-2.5 sm:px-4 font-medium text-[#1f1f1f] dark:text-[#e3e3e3] text-xs md:text-sm min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 pointer-events-none">
-            <FileIcon name={file.name} mime={file.mime} size="sm" className="shrink-0" />
+            <FileIcon name={file.name} mime={file.mime} size="sm" className="shrink-0" color={file.color} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span

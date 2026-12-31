@@ -25,6 +25,8 @@ import {
 import { TeleFile } from "@/lib/types";
 import { isEditableFile } from "@/lib/files/editableTypes";
 import { useTranslation } from "react-i18next";
+import { FolderColorPicker } from "./FolderColorPicker";
+import { useFileActions } from "@/hooks/useFileActions";
 
 interface FileContextMenuProps {
   file: TeleFile;
@@ -62,6 +64,7 @@ export const FileContextMenu = React.memo(function FileContextMenu({
   onGetInfo,
 }: FileContextMenuProps) {
   const { t } = useTranslation("files");
+  const { setFolderColor } = useFileActions();
   const isDirectory = file.mime === "inode/directory" || file.mime === "application/x-directory";
 
   return (
@@ -151,6 +154,13 @@ export const FileContextMenu = React.memo(function FileContextMenu({
             />
             <span>{file.starred ? t("menu.removeStar") : t("menu.addStar")}</span>
           </ContextMenuItem>
+        )}
+
+        {isDirectory && !file.trashed && !file.archived && (
+          <FolderColorPicker
+            value={file.color}
+            onChange={(color) => void setFolderColor(file, color)}
+          />
         )}
 
         {onGetInfo && (
