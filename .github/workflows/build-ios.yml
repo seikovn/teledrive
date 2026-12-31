@@ -35,6 +35,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Regenerate app icons from base64 source
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip3 install --quiet pillow
+          python3 scripts/generate-icons.py
+
       - name: Install Node.js
         uses: actions/setup-node@v7
         with:
@@ -86,6 +91,9 @@ jobs:
       - name: Initialize and regenerate iOS project
         run: |
           npm run tauri ios init -- --ci --skip-targets-install
+          PLIST=src-tauri/gen/apple/teledrive_iOS/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string TeleDrive needs access to your photo library to automatically back up your photos and videos to Telegram." "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription TeleDrive needs access to your photo library to automatically back up your photos and videos to Telegram." "$PLIST"
+          grep -A1 NSPhotoLibraryUsageDescription "$PLIST"
           # Force Xcode project to adhere to projectFormat: xcode14_0 (objectVersion 56)
           xcodegen generate --spec src-tauri/gen/apple/project.yml
           grep "objectVersion" src-tauri/gen/apple/teledrive.xcodeproj/project.pbxproj
