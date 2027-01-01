@@ -35,10 +35,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Regenerate icons
+      - name: Regenerate app icons from base64 source
         run: |
-          npm run tauri icon src-tauri/icons/icon.png
-          ls -la src-tauri/icons/ios/ || true
+          python3 -c "import PIL" 2>/dev/null || pip3 install --quiet --break-system-packages pillow || pip3 install --quiet pillow
+          python3 scripts/generate-icons.py
 
       - name: Install Node.js
         uses: actions/setup-node@v7
