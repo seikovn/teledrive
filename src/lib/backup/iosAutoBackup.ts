@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getClient } from "../telegram/client";
+import { getMtprotoBackendMode, uploadFileNative } from "../telegram/nativeBackend";
+import { getActiveNativeContext, resolveNativeChannelRef, rpcListChannels } from "../telegram/rpcClient";
+import { useAuthStore } from "../../stores/authStore";
 import { getPlatform } from "../platform";
 
 export interface IosAutoBackupSettings {
@@ -78,6 +81,11 @@ export function isWifi(type: string = connectionType()): boolean {
   return type !== "cellular";
 }
 export async function fetchPostableChannels() {
+  if (getMtprotoBackendMode() === "rust") {
+    const list = await rpcListChannels();
+    return list.filter((d) => d.canPost)
+      .map((d) => ({ id: d.channelId, title: d.title || "Channel" }));
+  }
   const client: any = getClient();
   const dialogs = await client.getDialogs({ limit: 100 });
   return dialogs.filter((d: any) => d.isChannel &&
@@ -232,6 +240,57 @@ export async function attemptTelegramConnect(
   }
 }
 
+export function mimeFromName(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  return ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+    heic: "image/heic", heif: "image/heif", gif: "image/gif",
+    webp: "image/webp", mp4: "video/mp4", mov: "video/quicktime",
+    m4v: "video/x-m4v" } as Record<string, string>)[ext] ?? "application/octet-stream";
+}
+export class ClientUnavailableError extends Error {}
+type BackupSender = { label: string;
+  send: (it: any, caption: string) => Promise<void> };
+/** Resolve the SAME Telegram session the app itself uses. Pure-Rust boot
+ *  (default on iOS) never initializes GramJS — restoreSession only sets
+ *  native credentials — so getClient() always throws there and manual
+ *  uploads go through uploadFileNative. Auto-backup must do the same.
+ *  Throws ClientUnavailableError before any scan if no session is ready. */
+export async function resolveBackupSender(s: IosAutoBackupSettings,
+  deps: any = {}): Promise<BackupSender> {
+  const mode = deps.mode ?? getMtprotoBackendMode();
+  if (mode === "rust") {
+    const getCtx = deps.getNativeContext ?? getActiveNativeContext;
+    let creds = await getCtx();
+    const deadline = Date.now() + (deps.waitMs ?? 15000);
+    while (!creds && Date.now() < deadline) { await sleep(500); creds = await getCtx(); }
+    if (!creds) throw new ClientUnavailableError(
+      "Telegram chưa sẵn sàng (chưa đăng nhập hoặc phiên chưa khôi phục) — sao lưu chưa bắt đầu");
+    const channel = s.targetType === "channel" && s.targetChannelId
+      ? await (deps.resolveRef ?? resolveNativeChannelRef)(creds, s.targetChannelId)
+      : { channelId: 0, accessHash: 0 }; // 0 = Saved Messages (InputPeerSelf)
+    const upload = deps.uploadNative ?? uploadFileNative;
+    return { label: "native Rust session (same as manual upload)",
+      send: async (it, caption) => { await upload(creds, {
+        transferId: `ios-backup-${it.localIdentifier}`,
+        channel, folderPath: "/", filePath: it.filePath,
+        fileName: it.fileName, mimeType: mimeFromName(it.fileName),
+        caption, isPremium: Boolean(useAuthStore.getState().isPremium),
+        concurrency: 2, maxFloodWaitSeconds: 300 }); } };
+  }
+  let client: any;
+  try { client = await waitForClient(deps.getClient ?? getClient, deps.waitMs ?? 15000); }
+  catch (e: any) { throw new ClientUnavailableError(
+    `Telegram chưa sẵn sàng: ${e?.message ?? e}`); }
+  const status = await attemptTelegramConnect(client);
+  let peer: any = "me";
+  if (s.targetType === "channel" && s.targetChannelId)
+    peer = await client.getEntity(s.targetChannelId);
+  return { label: `GramJS ${status}`, send: async (it, caption) => {
+    const bytes = await readTempFileBytes(it.filePath);
+    await client.sendFile(peer, { file: new File([bytes], it.fileName),
+      forceDocument: true, workers: 2, caption }); } };
+}
+
 async function runLoop(): Promise<number> {
   const s = loadIosSettings();
   if (!s.enabled || running || getPlatform() !== "ios") return 0;
@@ -241,24 +300,19 @@ async function runLoop(): Promise<number> {
   }
   emit({ waitingWifi: false });
   running = true; pauseRequested = false;
-  let client: any = null;
-  try { client = await waitForClient(); } catch (e: any) {
-    emit({ telegramConnected: false,
-      telegramStatus: `client not ready after wait: ${e?.message ?? e} — proceeding to scan` });
+  let sender: BackupSender;
+  try { sender = await resolveBackupSender(s); }
+  catch (e: any) { // no session: stop BEFORE scanning, never 30 futile fails
+    running = false;
+    emit({ telegramConnected: false, telegramStatus: String(e?.message ?? e),
+      lastError: String(e?.message ?? e) });
+    return 0;
   }
-  if (client) {
-    const status = await attemptTelegramConnect(client);
-    emit({ telegramConnected: !!client.connected, telegramStatus: status });
-  }
+  emit({ telegramConnected: true, telegramStatus: sender.label });
   let doneCount = 0; let failed = 0; let grandTotal = 0;
   emit({ running: true, paused: false, waitingWifi: false, done: false, failed: 0 });
   try {
     await invoke("ios_set_keep_screen_on", { enabled: true }).catch(() => {});
-    let peer: any = "me";
-    if (client && s.targetType === "channel" && s.targetChannelId) {
-      try { peer = await client.getEntity(s.targetChannelId); }
-      catch (e: any) { emit({ lastError: `target channel: ${e?.message ?? e}` }); return 0; }
-    }
     // Loop batches until the library is fully checkpointed (thousands OK).
     for (;;) {
       if (pauseRequested) { emit({ paused: true }); break; }
@@ -286,13 +340,10 @@ async function runLoop(): Promise<number> {
         if (pauseRequested) break;
         emit({ current: doneCount + 1, total: grandTotal, currentFile: it.fileName });
         try {
-          const bytes = await readTempFileBytes(it.filePath);
-          const file = new File([bytes], it.fileName);
           for (;;) {
             try {
-              if (!client) throw new Error("telegram client unavailable");
-              await client.sendFile(peer, { file, forceDocument: true, workers: 2,
-                caption: buildCaption(it.fileName, it.creationDate, s.autoHashtag) });
+              await sender.send(it,
+                buildCaption(it.fileName, it.creationDate, s.autoHashtag));
               break;
             } catch (err) {
               const wait = floodWaitSeconds(err);
@@ -303,9 +354,15 @@ async function runLoop(): Promise<number> {
           }
           markUploaded(it.localIdentifier); doneCount++; progressed = true;
           emit({ telegramConnected: true,
-            telegramStatus: "sendFile OK (connected in practice)" });
+            telegramStatus: `upload OK via ${sender.label}` });
         } catch (e: any) { failed++;
-          emit({ failed, lastError: `${it.fileName}: ${e?.message ?? e}` }); }
+          emit({ failed, lastError: `${it.fileName}: ${e?.message ?? e}` });
+          if (e instanceof ClientUnavailableError ||
+              /client unavailable|not initialized|AUTH_KEY_UNREGISTERED/i.test(String(e?.message ?? e))) {
+            await invoke("ios_cleanup_temp_file", { path: it.filePath }).catch(() => {});
+            emit({ telegramConnected: false });
+            return doneCount; // session gone: stop, do not burn the batch
+          } }
         await invoke("ios_cleanup_temp_file", { path: it.filePath }).catch(() => {});
         if (doneCount > 0 && doneCount % 5 === 0 && s.safeModeDelayMs > 0)
           await sleep(s.safeModeDelayMs);

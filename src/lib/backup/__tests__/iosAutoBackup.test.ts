@@ -99,3 +99,31 @@ describe("upload-first flow (tap -> permission -> progress)", () => {
     expect(loadIosSettings().userStarted).toBe(true);
   });
 });
+
+import { resolveBackupSender, ClientUnavailableError, mimeFromName } from "../iosAutoBackup";
+describe("resolveBackupSender (pure-Rust session, build17 root cause)", () => {
+  it("rust mode uploads via native session to Saved Messages sentinel", async () => {
+    const calls: any[] = [];
+    const sender = await resolveBackupSender({ ...defaultIosSettings }, {
+      mode: "rust", waitMs: 10,
+      getNativeContext: async () => ({ apiId: 1, sessionString: "s", proxySettings: {} }),
+      uploadNative: async (_creds: any, req: any) => { calls.push(req); },
+    });
+    await sender.send({ localIdentifier: "a1", filePath: "/tmp/x.HEIC", fileName: "x.HEIC" }, "cap");
+    expect(calls[0].channel).toEqual({ channelId: 0, accessHash: 0 });
+    expect(calls[0].filePath).toBe("/tmp/x.HEIC");
+    expect(calls[0].mimeType).toBe("image/heic");
+  });
+  it("rust mode without session throws before scan (login-needed)", async () => {
+    await expect(resolveBackupSender({ ...defaultIosSettings }, {
+      mode: "rust", waitMs: 10, getNativeContext: async () => null,
+    })).rejects.toBeInstanceOf(ClientUnavailableError);
+  });
+  it("gramjs mode without client throws, never proceeds", async () => {
+    await expect(resolveBackupSender({ ...defaultIosSettings }, {
+      mode: "gramjs", waitMs: 10,
+      getClient: () => { throw new Error("TelegramClient not initialized. Call initClient first."); },
+    })).rejects.toBeInstanceOf(ClientUnavailableError);
+  });
+  it("mimeFromName", () => { expect(mimeFromName("a.MOV")).toBe("video/quicktime"); });
+});

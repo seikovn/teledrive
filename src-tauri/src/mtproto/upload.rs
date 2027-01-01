@@ -564,10 +564,16 @@ pub async fn upload_file_native(
     let mut current_concurrency = target_concurrency;
     let mut clean_acks = 0usize;
 
-    let input_peer = tl::enums::InputPeer::Channel(tl::types::InputPeerChannel {
-        channel_id: req.channel.channel_id,
-        access_hash: req.channel.access_hash,
-    });
+    // channel_id == 0 is the Saved Messages sentinel (iOS auto-backup):
+    // upload to self via InputPeerSelf instead of a channel.
+    let input_peer = if req.channel.channel_id == 0 {
+        tl::enums::InputPeer::PeerSelf
+    } else {
+        tl::enums::InputPeer::Channel(tl::types::InputPeerChannel {
+            channel_id: req.channel.channel_id,
+            access_hash: req.channel.access_hash,
+        })
+    };
 
     for seg in &segments {
         // Compute streaming SHA-256 across every segment (including already-completed ones)
