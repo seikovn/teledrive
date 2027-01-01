@@ -118,7 +118,7 @@ import { resolveBackupSender, ClientUnavailableError, mimeFromName, confirmNativ
 describe("resolveBackupSender (pure-Rust session, build17 root cause)", () => {
   it("rust mode uploads via native session to Saved Messages sentinel", async () => {
     const calls: any[] = [];
-    const sender = await resolveBackupSender({ ...defaultIosSettings }, {
+    const sender = await resolveBackupSender({ ...defaultIosSettings, targetType: "saved" }, {
       mode: "rust", waitMs: 10,
       getNativeContext: async () => ({ apiId: 1, sessionString: "s", proxySettings: {} }),
       uploadNative: async (_creds: any, req: any) => { calls.push(req); return { segments: [{ messageId: 4242, size: 1, index: 0 }] }; },
@@ -154,12 +154,64 @@ describe("confirmNativeUpload (no fake progress)", () => {
     expect(() => confirmNativeUpload(null, "Saved Messages")).toThrow();
   });
   it("sender throws when native upload returns no confirmation", async () => {
-    const sender = await resolveBackupSender({ ...defaultIosSettings }, {
+    const sender = await resolveBackupSender({ ...defaultIosSettings, targetType: "saved" }, {
       mode: "rust", waitMs: 10,
       getNativeContext: async () => ({ apiId: 1, sessionString: "s", proxySettings: {} }),
       uploadNative: async () => ({ segments: [] }),
     });
     await expect(sender.send({ localIdentifier: "a", filePath: "/tmp/x.jpg", fileName: "x.jpg" }, "c"))
       .rejects.toThrow(/chưa được Telegram xác nhận/);
+  });
+});
+
+import { fetchPostableChannels, storageBackupCaption, destinationTitle } from "../iosAutoBackup";
+import { isTeleDriveFileCaption, parseChannelMediaMessage } from "../../storage/channelFileParser";
+describe("storage channel destination (default, visible in app)", () => {
+  it("default destination is TeleDrive Storage", () => {
+    expect(defaultIosSettings.targetType).toBe("storage");
+    expect(destinationTitle(defaultIosSettings)).toBe("TeleDrive Storage");
+    expect(loadIosSettings().targetType).toBe("storage");
+  });
+  it("migrates old Saved Messages default, respects explicit choice", () => {
+    saveIosSettings({ ...defaultIosSettings, targetType: "saved", targetChannelTitle: "Saved Messages" });
+    expect(loadIosSettings().targetType).toBe("storage");
+    saveIosSettings({ ...defaultIosSettings, targetType: "saved", destinationChosen: true });
+    expect(loadIosSettings().targetType).toBe("saved");
+  });
+  it("picker pins TeleDrive Storage first even if canPost false / missing", async () => {
+    const chans = await fetchPostableChannels({ mode: "rust",
+      getStorageId: async () => "-1005702966587",
+      listChannels: async () => [
+        { channelId: "-1001", title: "Other", canPost: true },
+        { channelId: "-1002", title: "NoPost", canPost: false }] });
+    expect(chans[0]).toEqual({ id: "-1005702966587", title: "TeleDrive Storage" });
+    expect(chans.map((c) => c.title)).toEqual(["TeleDrive Storage", "Other"]);
+  });
+  it("rust sender resolves storage channel, caption indexed + hashtag", async () => {
+    const calls: any[] = [];
+    const sender = await resolveBackupSender({ ...defaultIosSettings }, {
+      mode: "rust", waitMs: 10,
+      getNativeContext: async () => ({ apiId: 1, sessionString: "s", proxySettings: {} }),
+      getStorageId: async () => "-1005702966587",
+      resolveRef: async (_c: any, id: string) => { expect(id).toBe("-1005702966587");
+        return { channelId: 5702966587, accessHash: 99 }; },
+      uploadNative: async (_c: any, req: any) => { calls.push(req);
+        return { segments: [{ messageId: 55 }] }; },
+    });
+    const it1 = { localIdentifier: "a", filePath: "/tmp/x.jpg", fileName: "x.jpg",
+      creationDate: new Date(2026, 0, 5).getTime() };
+    const conf = await sender.send(it1, sender.captionFor!(it1, "base"));
+    expect(calls[0].channel).toEqual({ channelId: 5702966587, accessHash: 99 });
+    expect(calls[0].folderPath).toBe("/iPhone Backup");
+    expect(conf.destination).toBe("TeleDrive Storage");
+    expect(isTeleDriveFileCaption(calls[0].caption)).toBe(true);
+    expect(calls[0].caption).toContain("#2026_01 #iPhone #Backup");
+    const parsed = parseChannelMediaMessage({ id: 55, date: 1, message: calls[0].caption,
+      mediaKind: "document", size: 10, mimeType: "image/jpeg", fileName: "x.jpg" });
+    expect(parsed?.folderPath).toBe("/iPhone Backup");
+    expect(parsed?.fileName).toBe("x.jpg");
+  });
+  it("storage caption marker first", () => {
+    expect(storageBackupCaption("x.jpg", 0, true).startsWith("#td.")).toBe(true);
   });
 });

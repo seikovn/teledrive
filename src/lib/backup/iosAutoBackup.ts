@@ -4,9 +4,11 @@ import { getMtprotoBackendMode, uploadFileNative } from "../telegram/nativeBacke
 import { getActiveNativeContext, resolveNativeChannelRef, rpcListChannels } from "../telegram/rpcClient";
 import { useAuthStore } from "../../stores/authStore";
 import { getPlatform } from "../platform";
+import { getStorageChannelId, matchesStorageChannelTitle } from "../telegram/channelManager";
+import { buildUploadCaption } from "../storage/channelFileParser";
 
 export interface IosAutoBackupSettings {
-  enabled: boolean; userOptedOut?: boolean; userStarted?: boolean; targetType: "saved" | "channel";
+  enabled: boolean; userOptedOut?: boolean; userStarted?: boolean; targetType: "storage" | "saved" | "channel"; destinationChosen?: boolean;
   targetChannelId: string; targetChannelTitle: string;
   includeVideos: boolean; maxVideoSizeMB: number; wifiOnly: boolean;
   safeModeDelayMs: number; autoHashtag: boolean; pendingDeleteIds: string[];
@@ -15,9 +17,10 @@ export interface IosAutoBackupSettings {
 // prompt -> Step 3 upload progress. First use never auto-prompts/uploads
 // on app open; after the user starts once (userStarted), later opens
 // auto-resume. Settings toggle off stops everything.
+export const STORAGE_DESTINATION_TITLE = "TeleDrive Storage";
 export const defaultIosSettings: IosAutoBackupSettings = {
-  enabled: true, targetType: "saved", targetChannelId: "",
-  targetChannelTitle: "Saved Messages", includeVideos: true,
+  enabled: true, targetType: "storage", targetChannelId: "",
+  targetChannelTitle: STORAGE_DESTINATION_TITLE, includeVideos: true,
   maxVideoSizeMB: 100, wifiOnly: true, safeModeDelayMs: 1500,
   autoHashtag: true, pendingDeleteIds: [],
 };
@@ -35,6 +38,14 @@ export function loadIosSettings(): IosAutoBackupSettings {
     // as defaults, not as a user choice. Unless the user explicitly opted out
     // (userOptedOut), turn auto-backup (incl. videos) back on.
     if (!parsed.userOptedOut) { merged.enabled = true; merged.includeVideos = true; }
+    // Destination migration: Saved Messages was the old default, never an
+    // explicit choice (no destinationChosen flag) -> move to the
+    // TeleDrive Storage channel, same place manual uploads land and
+    // visible in the app. Explicit Saved Messages choice is respected.
+    if (parsed.targetType === "saved" && !parsed.destinationChosen) {
+      merged.targetType = "storage"; merged.targetChannelId = "";
+      merged.targetChannelTitle = STORAGE_DESTINATION_TITLE;
+    }
     return merged;
   } catch { return { ...defaultIosSettings }; }
 }
@@ -97,19 +108,46 @@ export function connectionType(): string {
 export function isWifi(type: string = connectionType()): boolean {
   return type !== "cellular";
 }
-export async function fetchPostableChannels() {
-  if (getMtprotoBackendMode() === "rust") {
-    const list = await rpcListChannels();
-    return list.filter((d) => d.canPost)
-      .map((d) => ({ id: d.channelId, title: d.title || "Channel" }));
+export async function fetchPostableChannels(deps: any = {}) {
+  const phone = useAuthStore.getState().phoneNumber;
+  const storageId = await (deps.getStorageId ?? getStorageChannelId)(phone).catch(() => undefined);
+  let list: { id: string; title: string }[] = [];
+  if ((deps.mode ?? getMtprotoBackendMode()) === "rust") {
+    const chans = await (deps.listChannels ?? rpcListChannels)();
+    list = chans.filter((d: any) => d.canPost || matchesStorageChannelTitle(d.title)
+        || (storageId && String(d.channelId) === String(storageId)))
+      .map((d: any) => ({ id: d.channelId,
+        title: matchesStorageChannelTitle(d.title) ? STORAGE_DESTINATION_TITLE : (d.title || "Channel") }));
+  } else {
+    const client: any = (deps.getClient ?? getClient)();
+    const dialogs = await client.getDialogs({ limit: 100 });
+    list = dialogs.filter((d: any) => d.isChannel &&
+      (d.entity?.creator || d.entity?.adminRights?.postMessages
+        || matchesStorageChannelTitle(d.title)))
+      .map((d: any) => ({ id: String(d.id ?? ""),
+        title: matchesStorageChannelTitle(d.title) ? STORAGE_DESTINATION_TITLE : (d.title || "Channel") }));
   }
-  const client: any = getClient();
-  const dialogs = await client.getDialogs({ limit: 100 });
-  return dialogs.filter((d: any) => d.isChannel &&
-    (d.entity?.creator || d.entity?.adminRights?.postMessages))
-    .map((d: any) => ({ id: String(d.id ?? ""), title: d.title || "Channel" }));
+  // Pin TeleDrive Storage first with its real name even if the dialog
+  // list missed it (canPost false / not in first page): its id is in
+  // the vault from first login, which is where manual uploads go.
+  const rest = list.filter((c) => c.title !== STORAGE_DESTINATION_TITLE
+    && !(storageId && String(c.id) === String(storageId)));
+  const found = list.find((c) => c.title === STORAGE_DESTINATION_TITLE
+    || (storageId && String(c.id) === String(storageId)));
+  const storage = found ?? (storageId ? { id: String(storageId), title: STORAGE_DESTINATION_TITLE } : null);
+  return storage ? [{ ...storage, title: STORAGE_DESTINATION_TITLE }, ...rest] : rest;
 }
-
+/** Caption for the storage channel: #td marker first (so the app indexes
+ *  the file and it shows in Files/Gallery), hashtag+name after. */
+export function storageBackupCaption(fileName: string, creationDate: number, hashtag: boolean): string {
+  const marker = buildUploadCaption({ folderPath: "/iPhone Backup", fileName, seg: 0, totalSegs: 1 });
+  return `${marker}\n${buildCaption(fileName, creationDate, hashtag)}`;
+}
+export function destinationTitle(s: IosAutoBackupSettings): string {
+  if (s.targetType === "storage") return STORAGE_DESTINATION_TITLE;
+  if (s.targetType === "saved") return "Saved Messages";
+  return s.targetChannelTitle || "channel";
+}
 export type PhotoAuthStatus = "notDetermined" | "authorized" | "limited" |
   "denied" | "restricted" | "unsupported";
 export async function photoAuthStatus(request = false): Promise<PhotoAuthStatus> {
@@ -270,7 +308,7 @@ export function mimeFromName(name: string): string {
 }
 export class ClientUnavailableError extends Error {}
 export interface ConfirmedUpload { messageId: number; destination: string }
-type BackupSender = { label: string; destination: string;
+type BackupSender = { label: string; destination: string; captionFor?: (it: any, caption: string) => string;
   send: (it: any, caption: string) => Promise<ConfirmedUpload> };
 /** A backup counts ONLY when Telegram confirms with a message id.
  *  Anything else (empty segments, id 0/missing) is an error: the asset
@@ -298,16 +336,24 @@ export async function resolveBackupSender(s: IosAutoBackupSettings,
     while (!creds && Date.now() < deadline) { await sleep(500); creds = await getCtx(); }
     if (!creds) throw new ClientUnavailableError(
       "Telegram chưa sẵn sàng (chưa đăng nhập hoặc phiên chưa khôi phục) — sao lưu chưa bắt đầu");
-    const channel = s.targetType === "channel" && s.targetChannelId
-      ? await (deps.resolveRef ?? resolveNativeChannelRef)(creds, s.targetChannelId)
+    let targetId = s.targetType === "channel" ? s.targetChannelId : "";
+    if (s.targetType === "storage") {
+      targetId = await (deps.getStorageId ?? getStorageChannelId)(
+        useAuthStore.getState().phoneNumber).catch(() => undefined) ?? "";
+      if (!targetId) throw new ClientUnavailableError(
+        "Chưa tìm thấy kênh TeleDrive Storage — mở app đăng nhập xong rồi thử lại, hoặc chọn Saved Messages trong Settings");
+    }
+    const channel = targetId
+      ? await (deps.resolveRef ?? resolveNativeChannelRef)(creds, targetId)
       : { channelId: 0, accessHash: 0 }; // 0 = Saved Messages (InputPeerSelf)
     const upload = deps.uploadNative ?? uploadFileNative;
-    const destination = channel.channelId === 0 ? "Saved Messages"
-      : (s.targetChannelTitle || `channel ${channel.channelId}`);
+    const destination = channel.channelId === 0 ? "Saved Messages" : destinationTitle(s);
     return { label: "native Rust session (same as manual upload)", destination,
+      captionFor: s.targetType === "storage"
+        ? (it) => storageBackupCaption(it.fileName, it.creationDate, s.autoHashtag) : undefined,
       send: async (it, caption) => confirmNativeUpload(await upload(creds, {
         transferId: `ios-backup-${it.localIdentifier}`,
-        channel, folderPath: "/", filePath: it.filePath,
+        channel, folderPath: s.targetType === "storage" ? "/iPhone Backup" : "/", filePath: it.filePath,
         fileName: it.fileName, mimeType: mimeFromName(it.fileName),
         caption, isPremium: Boolean(useAuthStore.getState().isPremium),
         concurrency: 2, maxFloodWaitSeconds: 300 }), destination) };
@@ -318,11 +364,19 @@ export async function resolveBackupSender(s: IosAutoBackupSettings,
     `Telegram chưa sẵn sàng: ${e?.message ?? e}`); }
   const status = await attemptTelegramConnect(client);
   let peer: any = "me";
-  if (s.targetType === "channel" && s.targetChannelId)
-    peer = await client.getEntity(s.targetChannelId);
-  const destination = peer === "me" ? "Saved Messages"
-    : (s.targetChannelTitle || "channel");
-  return { label: `GramJS ${status}`, destination, send: async (it, caption) => {
+  let targetId = s.targetType === "channel" ? s.targetChannelId : "";
+  if (s.targetType === "storage") {
+    targetId = await (deps.getStorageId ?? getStorageChannelId)(
+      useAuthStore.getState().phoneNumber).catch(() => undefined) ?? "";
+    if (!targetId) throw new ClientUnavailableError(
+      "Chưa tìm thấy kênh TeleDrive Storage — chọn Saved Messages trong Settings hoặc đăng nhập lại");
+  }
+  if (targetId) peer = await client.getEntity(targetId);
+  const destination = peer === "me" ? "Saved Messages" : destinationTitle(s);
+  return { label: `GramJS ${status}`, destination,
+    captionFor: s.targetType === "storage"
+      ? (it) => storageBackupCaption(it.fileName, it.creationDate, s.autoHashtag) : undefined,
+    send: async (it, caption) => {
     const bytes = await readTempFileBytes(it.filePath);
     const msg: any = await client.sendFile(peer, { file: new File([bytes], it.fileName),
       forceDocument: true, workers: 2, caption });
@@ -349,7 +403,7 @@ async function runLoop(): Promise<number> {
       lastError: String(e?.message ?? e) });
     return 0;
   }
-  emit({ telegramConnected: true, telegramStatus: sender.label });
+  emit({ telegramConnected: true, telegramStatus: `${sender.label} → ${sender.destination}`, lastDestination: sender.destination });
   let doneCount = 0; let failed = 0; let grandTotal = 0;
   emit({ running: true, paused: false, waitingWifi: false, done: false, failed: 0 });
   try {
@@ -384,8 +438,9 @@ async function runLoop(): Promise<number> {
           let confirmed: ConfirmedUpload;
           for (;;) {
             try {
+              const baseCaption = buildCaption(it.fileName, it.creationDate, s.autoHashtag);
               confirmed = await sender.send(it,
-                buildCaption(it.fileName, it.creationDate, s.autoHashtag));
+                sender.captionFor ? sender.captionFor(it, baseCaption) : baseCaption);
               break;
             } catch (err) {
               const wait = floodWaitSeconds(err);

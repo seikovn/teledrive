@@ -6,7 +6,7 @@ import {
   fetchPostableChannels, smartCleanup, BackupProgress,
   subscribeBackupProgress, pauseIosAutoBackup, resumeIosAutoBackup,
   photoAuthStatus, openIosAppSettings, PhotoAuthStatus, connectionType, startIosAutoBackup,
-  getUploadedIds, resetBackupCheckpoint,
+  getUploadedIds, resetBackupCheckpoint, destinationTitle, STORAGE_DESTINATION_TITLE,
 } from "@/lib/backup/iosAutoBackup";
 
 /** Global progress/permission banner — visible anywhere in the app. */
@@ -91,14 +91,22 @@ export default function IosAutoBackupPanel() {
         onChange={(e) => { setIosAutoBackupEnabled(e.target.checked); setS(loadIosSettings()); }} />
         Tự động sao lưu khi mở app</label>
       <label className={row}>Đích:
-        <select className="min-w-0 max-w-full flex-1 truncate" value={s.targetType === "saved" ? "saved" : s.targetChannelId}
-          onChange={(e) => e.target.value === "saved"
-            ? update({ targetType: "saved", targetChannelId: "", targetChannelTitle: "Saved Messages" })
-            : update({ targetType: "channel", targetChannelId: e.target.value,
+        <select className="min-w-0 max-w-full flex-1 truncate"
+          value={s.targetType === "channel" ? s.targetChannelId : s.targetType}
+          onChange={(e) => e.target.value === "storage"
+            ? update({ targetType: "storage", targetChannelId: "",
+                targetChannelTitle: STORAGE_DESTINATION_TITLE, destinationChosen: true })
+            : e.target.value === "saved"
+            ? update({ targetType: "saved", targetChannelId: "",
+                targetChannelTitle: "Saved Messages", destinationChosen: true })
+            : update({ targetType: "channel", targetChannelId: e.target.value, destinationChosen: true,
                 targetChannelTitle: channels.find((c) => c.id === e.target.value)?.title || "" })}>
+          <option value="storage">{STORAGE_DESTINATION_TITLE} (kênh lưu trữ của app — thấy trong Files/Gallery)</option>
           <option value="saved">Saved Messages</option>
-          {channels.map((c) => <option key={c.id} value={c.id}>Kênh: {c.title}</option>)}
+          {channels.filter((c) => c.title !== STORAGE_DESTINATION_TITLE)
+            .map((c) => <option key={c.id} value={c.id}>Kênh: {c.title}</option>)}
         </select></label>
+      <p className="text-xs text-muted-foreground">Ảnh/video sao lưu sẽ vào: <b>{destinationTitle(s)}</b></p>
       <label className={row}><input type="checkbox" checked={s.includeVideos}
         onChange={(e) => update({ includeVideos: e.target.checked })} />
         Gồm video (tối đa {s.maxVideoSizeMB}MB)</label>
@@ -116,6 +124,7 @@ export default function IosAutoBackupPanel() {
           · chờ Wi-Fi={String(!!progress?.waitingWifi)} (kết nối={connectionType()})
           · Telegram={progress?.telegramStatus || (progress?.telegramConnected == null ? "chưa kiểm tra" : String(progress.telegramConnected))}
           · quét={progress?.scanStatus || "chưa quét"}/{progress?.scanTotal ?? 0} · đã bắt đầu={String(!!s.userStarted)}</p>
+        <p>Đích sao lưu: {destinationTitle(s)}</p>
         <p>File cuối đã xác nhận trên Telegram: {progress?.lastMessageId
           ? `${progress.lastUploadedFile} → ${progress.lastDestination} · message #${progress.lastMessageId}`
           : "chưa có file nào được Telegram xác nhận trong phiên này"}</p>
@@ -149,7 +158,7 @@ export default function IosAutoBackupPanel() {
           <p>⚠️ Đặt lại checkpoint sẽ quên {checkpointCount} file đã đánh dấu
             “đã sao lưu” trên máy này. Lần sao lưu sau app quét lại toàn bộ
             thư viện từ đầu.</p>
-          <p>Nếu các file đó thật ra đã lên Saved Messages rồi, quét lại sẽ
+          <p>Nếu các file đó thật ra đã lên Telegram rồi, quét lại sẽ
             tải lên lần nữa và tạo file trùng trên Telegram.</p>
           <p>Chỉ xóa checkpoint trên máy — không xóa ảnh trong iPhone,
             không xóa file nào trên Telegram, cài đặt giữ nguyên.</p>

@@ -12,7 +12,7 @@ const PART_CAPTION_PREFIX = "teledrive_file_part:";
 //   #td.<folder>.<seg>.<total>.<name>   primary segment
 //   #tdp.<folder>.<seg>.<total>.<name>  later segment
 // Old teledrive_file:{...} captions remain fully parseable below.
-const COMPACT_RE = /^#td(p)?(?:\.([A-Za-z0-9_-]+)(?:\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+))?)?$/;
+const COMPACT_RE = /^#td(p)?(?:\.([A-Za-z0-9_-]+)(?:\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+))?)?(?:\s[\s\S]*)?$/;
 
 function b64urlEncode(text: string): string {
   const bytes = new TextEncoder().encode(text);
