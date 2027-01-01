@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { logger } from "@/lib/logger";
+import { DEFAULT_CODE_LENGTH, MIN_SUBMIT_DIGITS, distributeOtp, isOtpSubmittable, resolveOtpBoxCount } from "@/lib/telegram/otpInput";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import {
@@ -143,7 +144,6 @@ import { formatProxyBadgeLabel } from "@/components/network/proxyFormUtils";
 type Step = "phone" | "qr" | "otp" | "password" | "email" | "bootstrap";
 type EmailStage = "address" | "code";
 
-const DEFAULT_CODE_LENGTH = 5;
 
 function sanitizePhone(raw: string): string {
   let clean = raw.trim().replace(/[^\d+]/g, "");
@@ -388,10 +388,18 @@ function OtpBox({
       <input
         ref={inputRef}
         type="text"
+        name="one-time-code"
         inputMode="numeric"
         pattern="[0-9]*"
-        maxLength={1}
-        autoComplete={index === 0 ? "one-time-code" : "off"}
+        // No maxLength: iOS one-time-code autofill inserts the whole code
+        // into the focused box in one change; maxLength={1} truncated it to
+        // a single digit before onChange could distribute it. Every box
+        // carries one-time-code so the keyboard suggestion works no matter
+        // which box has focus.
+        autoComplete="one-time-code"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
         enterKeyHint={index === totalDigits - 1 ? "done" : "next"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -586,8 +594,9 @@ export default function AuthPage() {
   const autoSubmitTimerRef = useRef<number | null>(null);
   const resendingGuard = useRef(false);
 
-  const codeLength =
+  const reportedCodeLength =
     pending && pending.codeLength > 0 ? pending.codeLength : DEFAULT_CODE_LENGTH;
+  const codeLength = resolveOtpBoxCount(reportedCodeLength);
   const deliveryType: LoginDelivery = pending?.delivery ?? "unknown";
   const nextDelivery: LoginDelivery | null = pending?.nextDelivery ?? null;
 
@@ -653,7 +662,7 @@ export default function AuthPage() {
       if (!info) return;
       const p = pendingFromSentCode(phoneValue, info, tempSession);
       applyPending(p);
-      const length = info.codeLength > 0 ? info.codeLength : DEFAULT_CODE_LENGTH;
+      const length = resolveOtpBoxCount(info.codeLength);
       setOtp(Array.from({ length }, () => ""));
       setEmailPattern(info.emailPattern || "");
       setEmailCode("");
@@ -968,8 +977,7 @@ export default function AuthPage() {
       setResendAt(stored.resendAt);
       setFloodUntil(Math.max(stored.floodUntil, loadFloodUntil(stored.phone)));
       setEmailPattern(stored.emailPattern || "");
-      const length =
-        stored.codeLength > 0 ? stored.codeLength : DEFAULT_CODE_LENGTH;
+      const length = resolveOtpBoxCount(stored.codeLength);
       setOtp(Array.from({ length }, () => ""));
 
       if (stored.tempSession) {
@@ -1647,38 +1655,20 @@ export default function AuthPage() {
       window.clearTimeout(autoSubmitTimerRef.current);
       autoSubmitTimerRef.current = null;
     }
-    const digits = val.replace(/[^0-9]/g, "");
-    if (!digits) {
-      const next = [...otp];
-      next[index] = "";
-      setOtp(next);
-      return;
-    }
-
-    if (digits.length > 1) {
-      const next = [...otp];
-      for (let i = 0; i < digits.length && index + i < codeLength; i++) {
-        next[index + i] = digits[i];
-      }
-      setOtp(next);
-      const focusIndex = Math.min(index + digits.length, codeLength - 1);
-      otpRefs.current[focusIndex]?.focus();
-      if (!next.includes("")) {
-        scheduleVerify(next.join(""), 50);
-      }
-      return;
-    }
-
-    const next = [...otp];
-    next[index] = digits[0];
+    // Handles single-digit typing, paste, and iOS one-time-code autofill
+    // (whole code arriving in one change on the focused box).
+    const { otp: next, focusIndex, complete } = distributeOtp(
+      otp,
+      index,
+      val,
+      reportedCodeLength
+    );
     setOtp(next);
-
-    if (index < codeLength - 1) {
-      otpRefs.current[index + 1]?.focus();
+    if (val.replace(/[^0-9]/g, "")) {
+      otpRefs.current[focusIndex]?.focus();
     }
-
-    if (!next.includes("")) {
-      scheduleVerify(next.join(""), 50);
+    if (complete) {
+      scheduleVerify(next.join(""), 900); // delay: a 6th digit may follow a 5-box expectation
     }
   };
 
@@ -1706,21 +1696,21 @@ export default function AuthPage() {
     const rawDigits = e.clipboardData
       .getData("text")
       .replace(/[^0-9]/g, "")
-      .slice(0, codeLength);
+      .slice(0, 8);
     if (!rawDigits) return;
 
-    const newOtp = Array.from({ length: codeLength }, () => "");
+    const newOtp = Array.from({ length: Math.max(codeLength, rawDigits.length) }, () => "");
     rawDigits.split("").forEach((d, i) => {
       newOtp[i] = d;
     });
     setOtp(newOtp);
 
-    const focusIndex = Math.min(rawDigits.length, codeLength - 1);
+    const focusIndex = Math.min(rawDigits.length, newOtp.length - 1);
     setTimeout(() => {
       otpRefs.current[focusIndex]?.focus();
     }, 0);
 
-    if (rawDigits.length === codeLength) {
+    if (rawDigits.length >= codeLength) {
       scheduleVerify(rawDigits, 60);
     }
   };
@@ -1728,8 +1718,8 @@ export default function AuthPage() {
   const handleVerifyOTP = async (e: React.FormEvent) => {
     e.preventDefault();
     const code = otp.join("");
-    if (code.length !== codeLength) {
-      setError(t("errors.incompleteCode", { count: codeLength }));
+    if (!isOtpSubmittable(code)) {
+      setError(t("errors.incompleteCode", { count: MIN_SUBMIT_DIGITS }));
       return;
     }
     await executeVerifyCode(code);
@@ -2459,7 +2449,7 @@ export default function AuthPage() {
                     onChange={(val) => handleOtpChange(idx, val)}
                     onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                     onPaste={handleOtpPaste}
-                    totalDigits={codeLength}
+                    totalDigits={otp.length}
                   />
                 ))}
               </div>
@@ -2478,7 +2468,7 @@ export default function AuthPage() {
                   loading={loading}
                   loadingLabel={t("otp.verifying")}
                   label={t("otp.verify")}
-                  disabled={loading || otp.join("").length !== codeLength}
+                  disabled={loading || !isOtpSubmittable(otp.join(""))}
                 />
                 <BackButton
                   disabled={loading}

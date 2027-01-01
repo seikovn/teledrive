@@ -161,8 +161,8 @@ html.teledrive-privacy-shield *::after {
   --sidebar-width: 256px;
   --topbar-height: 64px;
   --mobile-nav-height: 60px;
-  --mobile-dock-offset: max(12px, var(--safe-area-bottom, 0px));
-  --mobile-dock-clearance: calc(var(--mobile-nav-height) + var(--mobile-dock-offset));
+  --mobile-dock-offset: 0px;
+  --mobile-dock-clearance: calc(var(--mobile-nav-height) + var(--safe-area-bottom, 0px));
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-left: env(safe-area-inset-left, 0px);
@@ -180,11 +180,6 @@ html.teledrive-privacy-shield *::after {
   }
 }
 
-@media (max-height: 520px) {
-  :root {
-    --mobile-nav-height: 48px;
-  }
-}
 
 .dark {
   /* AMOLED Black Dark Theme — true pitch black canvas with elevated dark shades */
@@ -302,11 +297,9 @@ html.teledrive-privacy-shield *::after {
 @keyframes tabFadeThrough {
   from {
     opacity: 0;
-    transform: translate3d(0, 8px, 0);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
