@@ -18,6 +18,7 @@ import {
   FolderSimplePlus,
   HardDrives,
   House,
+  Images,
   NotePencil,
   PencilSimple,
   Plus,
@@ -27,6 +28,7 @@ import {
   Star,
   Trash,
   TreeStructure,
+  UploadSimple,
   Warning,
   X,
 } from "@phosphor-icons/react";
@@ -37,6 +39,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useViewportLayout } from "@/hooks/useIsMobile";
+import { getPlatform } from "@/lib/platform";
+import { triggerPhotoPicker } from "@/lib/upload/fileSelector";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
   buildBackupsFolderRoute,
@@ -56,6 +60,9 @@ import { FileContextMenu } from "./FileContextMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { FileInfoDialog } from "./FileInfoDialog";
 import { MoveToDialog } from "./MoveToDialog";
+import { PinLockDialog } from "./PinLockDialog";
+import { isPinUnlocked, cachePinUnlock, verifyPin, recordPinFailure,
+  clearPinFailures, pinRetryAfterMs } from "@/lib/secure/pinLock";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -89,6 +96,7 @@ import {
 import { downloadSelectionAsZip } from "@/lib/telegram/zipDownloader";
 import { useFileBrowserDragAndDrop } from "@/hooks/useFileBrowserDragAndDrop";
 import { EmptyState } from "./EmptyState";
+import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
 import { TrashTreeView } from "./TrashTreeView";
 import { filterTrashItems } from "@/lib/files/trashTree";
 import { collapseDuplicateFolders, dedupeByContentKey, dedupeByMessageId, folderIdForPath } from "@/lib/storage/metadataStore";
@@ -403,6 +411,7 @@ const FolderGridCard = React.memo(function FolderGridCard({
           itemCount={itemCount}
           itemCountLabel={itemCountLabel}
           isSelected={isSelected}
+          color={folder.color}
         />
         <div
           className={cn(
@@ -676,14 +685,14 @@ const FileListRow = React.memo(function FileListRow({
         </td>
         <td className="py-2 sm:py-3 px-2.5 sm:px-4 font-medium text-[#1f1f1f] dark:text-[#e3e3e3] text-xs md:text-sm min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 pointer-events-none">
-            <FileIcon name={file.name} mime={file.mime} size="sm" className="shrink-0" />
+            <FileIcon name={file.name} mime={file.mime} size="sm" className="shrink-0" color={file.color} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span
                   className="font-medium text-left line-clamp-2 sm:line-clamp-1 break-words sm:truncate min-w-0 flex-1"
                   title={file.name}
                 >
-                  {file.name}
+                  {file.lock ? "🔒 " : file.pinLock ? "🔐 " : ""}{file.name}
                 </span>
                 {file.starred && (
                   <Star weight="fill" className="h-3.5 w-3.5 text-amber-400 shrink-0 ml-0.5" />
@@ -1493,19 +1502,33 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
 
   // ── Memoized callbacks ──────────────────────────────────────────────────
 
-  const toastPreview = useCallback((file: TeleFile) => {
-    window.dispatchEvent(new CustomEvent("teledrive-preview-file", { detail: file }));
+  const [pendingPin, setPendingPin] = useState<{ file: TeleFile; run: () => void } | null>(null);
+  const pinGate = useCallback((file: TeleFile, run: () => void) => {
+    if (file.pinLock && !file.lock && !isPinUnlocked(file.id)) setPendingPin({ file, run });
+    else run();
   }, []);
+
+  const toastPreview = useCallback((file: TeleFile) => {
+    pinGate(file, () =>
+      window.dispatchEvent(new CustomEvent("teledrive-preview-file", { detail: file })));
+  }, [pinGate]);
 
   const handleEdit = useCallback((file: TeleFile) => {
-    window.dispatchEvent(new CustomEvent("teledrive-edit-file", { detail: file }));
-  }, []);
+    pinGate(file, () =>
+      window.dispatchEvent(new CustomEvent("teledrive-edit-file", { detail: file })));
+  }, [pinGate]);
 
   const handleDownload = useCallback((file: TeleFile) => {
-    window.dispatchEvent(new CustomEvent("teledrive-download-file", { detail: file }));
-  }, []);
+    pinGate(file, () =>
+      window.dispatchEvent(new CustomEvent("teledrive-download-file", { detail: file })));
+  }, [pinGate]);
 
+  const handleOpenSystemAppRef = useRef<(file: TeleFile) => Promise<void>>(async () => {});
   const handleOpenSystemApp = useCallback(async (file: TeleFile) => {
+    if (file.pinLock && !file.lock && !isPinUnlocked(file.id)) {
+      setPendingPin({ file, run: () => void handleOpenSystemAppRef.current(file) });
+      return;
+    }
     const { isWebRuntime } = await import("@/lib/runtime/bridge");
     if (isWebRuntime()) {
       handleDownload(file);
@@ -1573,6 +1596,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
       toast.error(t("browser.systemApp.failed", { error: err.message || t("browser.systemApp.unknownError") }));
     }
   }, [t, handleDownload]);
+  handleOpenSystemAppRef.current = handleOpenSystemApp;
 
   const triggerUpload = useCallback(() => {
     window.dispatchEvent(new CustomEvent("teledrive-trigger-upload"));
@@ -1851,7 +1875,10 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
   };
 
   return (
-    <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-6 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
+    <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
+      {mode === "drive" && (
+        <MobileUploadFab onNewFolder={() => setCreateDialogOpen(true)} />
+      )}
       {/* File Browser Header Toolbar — shared horizontal datum & hairline across all Drive views */}
       {(!isMobile || breadcrumbs.length > 0) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2.5 sm:pb-3 border-b border-border/70 shrink-0">
@@ -2269,6 +2296,48 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
               >
                 <FolderSimplePlus weight="duotone" className="h-4 w-4" />
               </Button>
+            )}
+
+            {/* Mobile upload menu (file / photos / folder) */}
+            {isMobile && mode === "drive" && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="relative h-9 w-9 rounded-lg border border-slate-300/70 dark:border-white/[0.04] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] text-[#444746] dark:text-[#c4c7c5] cursor-pointer shrink-0 before:content-[''] before:absolute before:-inset-1 md:before:hidden"
+                    title={t("browser.emptyState.uploadFiles", "Upload files")}
+                    aria-label={t("browser.emptyState.uploadFiles", "Upload files")}
+                  >
+                    <UploadSimple weight="duotone" className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
+                  {getPlatform() === "ios" && (
+                    <DropdownMenuItem
+                      onSelect={(e) => { e.preventDefault(); triggerPhotoPicker(); }}
+                      className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                    >
+                      <Images weight="duotone" className="h-4 w-4 text-primary" />
+                      <span>{t("drive:newMenu.photoUpload", "Photos & Videos")}</span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    onSelect={(e) => { e.preventDefault(); triggerUpload(); }}
+                    className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                  >
+                    <UploadSimple weight="duotone" className="h-4 w-4 text-primary" />
+                    <span>{t("drive:newMenu.fileUpload", "File upload")}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={(e) => { e.preventDefault(); triggerFolderUpload(); }}
+                    className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                  >
+                    <FolderSimple weight="duotone" className="h-4 w-4 text-muted-foreground" />
+                    <span>{t("drive:newMenu.folderUpload", "Folder upload")}</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
 
             {/* ViewMode toggle button on mobile */}
@@ -3102,6 +3171,25 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
       />
 
       {/* File / Folder Get Info Dialog */}
+      {pendingPin && (
+        <PinLockDialog file={pendingPin.file} mode="open" open
+          onClose={() => setPendingPin(null)}
+          onSubmit={async (pin) => {
+            const f = pendingPin.file;
+            const wait = pinRetryAfterMs(f.id);
+            if (wait > 0) throw new Error(`Too many wrong attempts — try again in ${Math.ceil(wait / 1000)}s`);
+            if (!f.pinLock || !(await verifyPin(pin, f.pinLock))) {
+              recordPinFailure(f.id);
+              throw new Error("Wrong PIN");
+            }
+            clearPinFailures(f.id);
+            cachePinUnlock(f.id);
+            const run = pendingPin.run;
+            setPendingPin(null);
+            run();
+          }} />
+      )}
+
       <FileInfoDialog
         file={infoTarget}
         allFiles={files}

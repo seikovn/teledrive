@@ -228,8 +228,8 @@ describe("multi-segment caption & channelFileParser", () => {
     });
     expect(c0.length).toBeLessThanOrEqual(1024);
     expect(c1.length).toBeLessThanOrEqual(1024);
-    expect(c0.startsWith("teledrive_file:")).toBe(true);
-    expect(c1.startsWith("teledrive_file_part:")).toBe(true);
+    expect(c0.startsWith("#td.")).toBe(true);
+    expect(c1.startsWith("#tdp.")).toBe(true);
 
     const assembled = extractChannelMediaFiles(
       [

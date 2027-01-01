@@ -1,12 +1,10 @@
 import { getFileMessageIds } from "../files/segmentHelpers";
 import type { TeleFile } from "../types";
-import { parseChannelMediaMessage } from "./channelFileParser";
+import { isTeleDriveFileCaption, parseChannelMediaMessage } from "./channelFileParser";
 
 export const TELEGRAM_INBOX_FOLDER = "/From Telegram";
 
 const INDEX_CAPTION_PREFIX = "teledrive_index";
-const FILE_CAPTION_PREFIX = "teledrive_file:";
-const PART_CAPTION_PREFIX = "teledrive_file_part:";
 
 const MIME_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -76,8 +74,7 @@ export function isTeleDriveSystemMessage(msg: any): boolean {
   const caption = String(msg?.message ?? msg?.text ?? "").trim();
   if (
     caption.startsWith(INDEX_CAPTION_PREFIX) ||
-    caption.startsWith(FILE_CAPTION_PREFIX) ||
-    caption.startsWith(PART_CAPTION_PREFIX)
+    isTeleDriveFileCaption(caption)
   ) {
     return true;
   }

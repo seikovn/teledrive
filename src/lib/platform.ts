@@ -82,3 +82,29 @@ export async function initPlatform(): Promise<void> {
 }
 
 
+
+/** Measured viewport geometry for diagnostics (tab-bar gap debugging):
+ *  layout vs visual viewport vs physical screen vs safe-area bottom. */
+export function viewportDiagnostics(): string {
+  if (typeof window === "undefined") return "n/a";
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;padding-bottom:env(safe-area-inset-bottom,0px)";
+  document.body?.appendChild(probe);
+  const safe = probe ? getComputedStyle(probe).paddingBottom : "?";
+  probe.remove();
+  const vv = window.visualViewport;
+  return `inner=${window.innerWidth}x${window.innerHeight}` +
+    ` visual=${vv ? `${Math.round(vv.width)}x${Math.round(vv.height)}` : "?"}` +
+    ` screen=${window.screen?.width}x${window.screen?.height}` +
+    ` safeBottom=${safe} dpr=${window.devicePixelRatio}`;
+}
+
+/** Re-measure app height on resize/visibility/route change. WKWebView
+ *  (esp. inside LiveContainer) can leave 100dvh stale after reopen or
+ *  screen switch, floating the fixed tab bar above the bottom edge.
+ *  Pin --app-height to the measured layout viewport instead. */
+export function refreshAppHeight(): void {
+  if (typeof window === "undefined") return;
+  const h = window.innerHeight;
+  if (h > 0) document.documentElement.style.setProperty("--app-height", `${h}px`);
+}

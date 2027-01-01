@@ -454,6 +454,23 @@ export function useFileActions() {
     }
   }, [getChannelId, t]);
 
+  const setFolderColor = useCallback(async (file: TeleFile, color: string | null) => {
+    try {
+      const channelId = await getChannelId();
+      const allFiles = useFileStore.getState().files;
+      const { applyFolderColor } = await import("@/lib/files/folderColor");
+      const updatedFiles = applyFolderColor(allFiles, file.id, color);
+      await applyOptimistic(channelId, updatedFiles, {
+        eventType: "folder.color",
+        eventPayload: { name: file.name },
+        skipRollbackOnHardError: true,
+      });
+    } catch (err: unknown) {
+      logger.error("Failed to set folder colour:", err);
+      toast.error(getErrorMessage(err, "Failed to set folder colour"));
+    }
+  }, [getChannelId]);
+
   const moveToTrash = useCallback(async (file: TeleFile) => {
     try {
       const channelId = await getChannelId();
@@ -833,11 +850,145 @@ export function useFileActions() {
     }
   }, [getChannelId, t]);
 
+  /** Lock file/folder: encrypt+upload first, index second, delete originals last. */
+  const lockItem = useCallback(async (file: TeleFile, password: string) => {
+    const channelId = await getChannelId();
+    const { encryptAndUpload, makeCanary } = await import("@/lib/secure/lockService");
+    const all = useFileStore.getState().files;
+    const originals: TeleFile[] = [];
+    let next = [...all];
+    if (isFolder(file)) {
+      const prefix = getFolderFullPath(file);
+      const groupId = file.id;
+      const targets = all.filter((f) => !isFolder(f) && !f.lock && !f.trashed &&
+        isSameOrDescendantPath(f.folderPath, prefix));
+      for (const target of targets) {
+        const locked = await encryptAndUpload(target, password, groupId);
+        originals.push(target);
+        next = next.map((f) => (f.id === target.id ? locked : f));
+      }
+      const canaryB64 = await makeCanary(password);
+      next = next.map((f) => f.id === file.id
+        ? { ...f, lock: { v: 1 as const, kind: "folder" as const, groupId, canaryB64 } } : f);
+    } else {
+      const locked = await encryptAndUpload(file, password);
+      originals.push(file);
+      next = next.map((f) => (f.id === file.id ? locked : f));
+    }
+    await applyOptimistic(channelId, next, { eventType: "item.locked" });
+    // Only now remove plaintext originals from Telegram.
+    for (const o of originals)
+      for (const mid of getFileMessageIds(o))
+        await deleteTelegramMessage(channelId, mid).catch((e) =>
+          logger.error("[lockItem] original delete failed (encrypted copy is safe):", e));
+    toast.success("Locked with encryption");
+  }, [getChannelId]);
+
+  const unlockDownload = useCallback(async (file: TeleFile, password: string) => {
+    const { decryptLockedFile } = await import("@/lib/secure/lockService");
+    const { meta, data } = await decryptLockedFile(file, password);
+    const url = URL.createObjectURL(new Blob([data.buffer as ArrayBuffer], { type: meta.mime }));
+    const a = document.createElement("a");
+    a.href = url; a.download = meta.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }, []);
+
+  /** Change password: decrypt with old, re-encrypt with new, swap, delete old blob. */
+  const changeLockPassword = useCallback(async (file: TeleFile, oldPw: string, newPw: string) => {
+    const channelId = await getChannelId();
+    const { decryptLockedFile, makeCanary } = await import("@/lib/secure/lockService");
+    const { encryptTdlock } = await import("@/lib/secure/tdlock");
+    const { uploadFileToTelegram } = await import("@/lib/telegram/uploader");
+    const all = useFileStore.getState().files;
+    let next = [...all]; const oldBlobs: TeleFile[] = [];
+    const targets = isFolder(file)
+      ? all.filter((f) => f.lock?.kind === "file" && f.lock.groupId === file.id)
+      : [file];
+    for (const target of targets) {
+      const { meta, data } = await decryptLockedFile(target, oldPw); // throws on wrong pw
+      const blob = await encryptTdlock(data, meta, newPw);
+      const name = `${crypto.randomUUID().replace(/-/g, "")}.tdlock`;
+      const up: any = await uploadFileToTelegram(channelId, name, blob.length,
+        new File([blob.buffer as ArrayBuffer], name, { type: "application/octet-stream" }),
+        target.folderPath, undefined, undefined, false, null,
+        { captionOverride: "", anonymizedFileName: name });
+      const mid = Number(up?.message?.id ?? up?.id);
+      if (!mid) throw new Error("Re-encrypt upload failed");
+      oldBlobs.push(target);
+      next = next.map((f) => f.id === target.id ? { ...f, messageId: mid, size: blob.length } : f);
+    }
+    if (isFolder(file)) {
+      const canaryB64 = await makeCanary(newPw);
+      next = next.map((f) => f.id === file.id && f.lock ? { ...f, lock: { ...f.lock, canaryB64 } } : f);
+    }
+    await applyOptimistic(channelId, next, { eventType: "item.lockPasswordChanged" });
+    for (const o of oldBlobs)
+      await deleteTelegramMessage(channelId, o.messageId).catch(() => {});
+    toast.success("Password changed");
+  }, [getChannelId]);
+
+  /** PIN lock (app-level only): metadata hash only, file on Telegram untouched. */
+  const setPinLock = useCallback(async (file: TeleFile, pin: string) => {
+    if (file.lock) throw new Error("Already encrypted — PIN lock not needed");
+    const channelId = await getChannelId();
+    const { hashPin, cachePinUnlock } = await import("@/lib/secure/pinLock");
+    const pinLock = await hashPin(pin);
+    const next = useFileStore.getState().files.map((f) =>
+      f.id === file.id ? { ...f, pinLock } : f);
+    await applyOptimistic(channelId, next, { eventType: "item.pinLocked", skipRollbackOnHardError: true });
+    cachePinUnlock(file.id);
+    toast.success("PIN lock set (app-level only)");
+  }, [getChannelId]);
+
+  const verifyPinOrThrow = useCallback(async (file: TeleFile, pin: string) => {
+    const { verifyPin, recordPinFailure, clearPinFailures, pinRetryAfterMs } =
+      await import("@/lib/secure/pinLock");
+    if (!file.pinLock) throw new Error("No PIN lock on this item");
+    const wait = pinRetryAfterMs(file.id);
+    if (wait > 0) throw new Error(`Too many wrong attempts — try again in ${Math.ceil(wait / 1000)}s`);
+    if (!(await verifyPin(pin, file.pinLock))) {
+      recordPinFailure(file.id);
+      throw new Error("Wrong PIN");
+    }
+    clearPinFailures(file.id);
+  }, []);
+
+  const changePinLock = useCallback(async (file: TeleFile, currentPin: string, newPin: string) => {
+    await verifyPinOrThrow(file, currentPin);
+    const channelId = await getChannelId();
+    const { hashPin, cachePinUnlock } = await import("@/lib/secure/pinLock");
+    const pinLock = await hashPin(newPin);
+    const next = useFileStore.getState().files.map((f) =>
+      f.id === file.id ? { ...f, pinLock } : f);
+    await applyOptimistic(channelId, next, { eventType: "item.pinChanged", skipRollbackOnHardError: true });
+    cachePinUnlock(file.id);
+    toast.success("PIN changed");
+  }, [getChannelId, verifyPinOrThrow]);
+
+  const removePinLock = useCallback(async (file: TeleFile, currentPin: string) => {
+    await verifyPinOrThrow(file, currentPin);
+    const channelId = await getChannelId();
+    const { pinLockNow } = await import("@/lib/secure/pinLock");
+    const next = useFileStore.getState().files.map((f) =>
+      f.id === file.id ? { ...f, pinLock: undefined } : f);
+    await applyOptimistic(channelId, next, { eventType: "item.pinRemoved", skipRollbackOnHardError: true });
+    pinLockNow(file.id);
+    toast.success("PIN lock removed");
+  }, [getChannelId, verifyPinOrThrow]);
+
   return useMemo(() => ({
+    setPinLock,
+    changePinLock,
+    removePinLock,
+    verifyPinOrThrow,
+    lockItem,
+    unlockDownload,
+    changeLockPassword,
     isOperating,
     createFolder,
     renameFile,
     toggleStar,
+    setFolderColor,
     moveToTrash,
     restoreFromTrash,
     archiveFile,
@@ -871,5 +1022,12 @@ export function useFileActions() {
     unarchiveMultiple,
     toggleOffline,
     moveMultipleFilesOrFolders,
+    lockItem,
+    unlockDownload,
+    changeLockPassword,
+    setPinLock,
+    changePinLock,
+    removePinLock,
+    verifyPinOrThrow,
   ]);
 }

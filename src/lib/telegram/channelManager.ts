@@ -8,6 +8,7 @@ import {
 } from "./rpcClient";
 import { getSecret, saveSecret, VAULT_KEY_CHANNEL_ID, channelIdKey } from "../secure/vault";
 import { canonicalChannelId } from "./peerId";
+import { isTeleDriveFileCaption } from "../storage/channelFileParser";
 
 /**
  * Ensures the TeleDrive Storage channel exists for the given phone number.
@@ -64,7 +65,7 @@ async function scoreStorageChannelCandidate(
         sawIndex = true;
         break;
       }
-      if (text.startsWith("teledrive_file:")) {
+      if (isTeleDriveFileCaption(text)) {
         score += 20;
       }
     }

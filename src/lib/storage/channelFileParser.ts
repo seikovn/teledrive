@@ -4,6 +4,35 @@ import { normalizeFolderPath } from "../files/pathUtils";
 export const TELEGRAM_CAPTION_LIMIT = 1024;
 const FILE_CAPTION_PREFIX = "teledrive_file:";
 const PART_CAPTION_PREFIX = "teledrive_file_part:";
+// Discreet caption form for new uploads (user found the JSON caption ugly in
+// the Telegram channel): a short hashtag-like token. Root single file is
+// just "#td"; folder/name are base64url so any path survives intact.
+//   #td                      single, root
+//   #td.<folder>             single, folder = b64url(path)
+//   #td.<folder>.<seg>.<total>.<name>   primary segment
+//   #tdp.<folder>.<seg>.<total>.<name>  later segment
+// Old teledrive_file:{...} captions remain fully parseable below.
+const COMPACT_RE = /^#td(p)?(?:\.([A-Za-z0-9_-]+)(?:\.(\d+)\.(\d+)\.([A-Za-z0-9_-]+))?)?$/;
+
+function b64urlEncode(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  bytes.forEach((b) => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(token: string): string | null {
+  try {
+    const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  } catch { return null; }
+}
+
+/** True for old JSON and new compact TeleDrive file captions. */
+export function isTeleDriveFileCaption(caption: string): boolean {
+  const c = caption.trim();
+  return c.startsWith(FILE_CAPTION_PREFIX) || c.startsWith(PART_CAPTION_PREFIX) || COMPACT_RE.test(c);
+}
 
 export interface ParsedChannelMediaPart {
   msgId: number;
@@ -44,7 +73,7 @@ function fitFolderForCaption(
     }
   }
 
-  return `${FILE_CAPTION_PREFIX}${JSON.stringify({ folder: "/" })}`;
+  return "#td";
 }
 
 /**
@@ -60,17 +89,13 @@ export function buildUploadCaption(options: {
   const { folderPath, fileName, seg, totalSegs } = options;
   const isMulti = totalSegs > 1;
   const isPrimary = seg === 0;
-  const prefix = isPrimary ? FILE_CAPTION_PREFIX : PART_CAPTION_PREFIX;
 
   return fitFolderForCaption(
     folderPath,
-    (folder, trimmedName) =>
-      `${prefix}${JSON.stringify({
-        folder,
-        ...(isMulti
-          ? { name: trimmedName ?? fileName, seg, totalSegs }
-          : {}),
-      })}`,
+    (folder, trimmedName) => {
+      if (!isMulti) return folder === "/" ? "#td" : `#td.${b64urlEncode(folder)}`;
+      return `${isPrimary ? "#td" : "#tdp"}.${b64urlEncode(folder)}.${seg}.${totalSegs}.${b64urlEncode(trimmedName ?? fileName)}`;
+    },
     isMulti ? fileName : undefined
   );
 }
@@ -105,18 +130,30 @@ export function parseChannelMediaMessage(msg: any): ParsedChannelMediaPart | nul
   if (!Number.isFinite(msgId) || msgId <= 0) return null;
 
   const caption = String(msg?.message ?? msg?.text ?? "").trim();
-  const isPrimaryCaption = caption.startsWith(FILE_CAPTION_PREFIX);
-  const isPartCaption = caption.startsWith(PART_CAPTION_PREFIX);
+  const compact = COMPACT_RE.exec(caption);
+  const isPrimaryCaption = caption.startsWith(FILE_CAPTION_PREFIX) || (!!compact && !compact[1]);
+  const isPartCaption = caption.startsWith(PART_CAPTION_PREFIX) || (!!compact && !!compact[1]);
   if (!isPrimaryCaption && !isPartCaption) return null;
 
-  const jsonStr = caption.slice(
-    isPrimaryCaption ? FILE_CAPTION_PREFIX.length : PART_CAPTION_PREFIX.length
-  );
   let meta: any;
-  try {
-    meta = JSON.parse(jsonStr);
-  } catch {
-    return null;
+  if (compact) {
+    const folder = compact[2] ? b64urlDecode(compact[2]) : "/";
+    if (folder === null) return null;
+    meta = { folder };
+    if (compact[3] !== undefined) {
+      const name = b64urlDecode(compact[5]);
+      if (name === null) return null;
+      meta = { folder, seg: Number(compact[3]), totalSegs: Number(compact[4]), name };
+    }
+  } else {
+    const jsonStr = caption.slice(
+      isPrimaryCaption ? FILE_CAPTION_PREFIX.length : PART_CAPTION_PREFIX.length
+    );
+    try {
+      meta = JSON.parse(jsonStr);
+    } catch {
+      return null;
+    }
   }
   if (!meta || typeof meta.folder !== "string") return null;
 

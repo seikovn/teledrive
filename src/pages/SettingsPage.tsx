@@ -275,7 +275,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex flex-col h-[100dvh] min-h-[100dvh] overflow-hidden bg-background text-foreground select-none">
+    <div className="flex flex-col h-full min-h-full overflow-hidden bg-background text-foreground select-none">
       {/* Topbar Settings Header */}
       <header className="flex items-center gap-3 h-[calc(3.5rem+var(--safe-area-top,0px))] md:h-[calc(4rem+var(--safe-area-top,0px))] pt-[var(--safe-area-top,0px)] pl-[max(0.75rem,var(--safe-area-left,0px))] pr-[max(0.75rem,var(--safe-area-right,0px))] md:pl-[max(1rem,var(--safe-area-left,0px))] md:pr-[max(1rem,var(--safe-area-right,0px))] shrink-0 bg-background border-b md:border-b-0 border-border/60">
         <Button
@@ -318,7 +318,7 @@ export default function SettingsPage() {
                 : "pb-[max(var(--safe-area-bottom,1.5rem),1.5rem)]"
             }`}
           >
-            <nav aria-label={t("page.title")} className="space-y-4 md:space-y-3.5">
+            <nav aria-label={t("page.title")} className="space-y-4 md:space-y-3.5 shrink-0">
               {groups.map((group, groupIdx) => {
                 const headingId = `settings-group-${group.id}`;
                 return (
@@ -404,7 +404,7 @@ export default function SettingsPage() {
         {/* Settings Panel Content Area */}
         {(!isMobile || mobileShowContent) && (
           <div className="flex-1 overflow-hidden md:mr-3 md:mb-3 lg:mr-4 lg:mb-4 md:rounded-[20px] bg-surface border-0 md:border md:border-border/80 shadow-xs flex flex-col">
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 pb-[max(var(--safe-area-bottom,1.5rem),1.5rem)] md:pb-[max(1.5rem,var(--safe-area-bottom,0px))]">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 md:p-6 pb-[calc(var(--mobile-dock-clearance)+1.5rem)] md:pb-[max(1.5rem,var(--safe-area-bottom,0px))]">
               <div key={activeSection} className="w-full max-w-4xl animate-fade-in">
                 <ActiveComponent />
               </div>
@@ -470,7 +470,7 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
       <RecoveryDialog />
-      {isMobile && !mobileShowContent && <MobileBottomNav />}
+      {isMobile && <MobileBottomNav />}
     </div>
   );
 }

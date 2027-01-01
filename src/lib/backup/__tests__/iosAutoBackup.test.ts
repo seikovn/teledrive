@@ -1,0 +1,67 @@
+import { describe, it, expect, beforeEach } from "vitest";
+import { buildCaption, markUploaded, getUploadedIds, loadIosSettings, saveIosSettings, defaultIosSettings, setIosAutoBackupEnabled } from "../iosAutoBackup";
+
+describe("iosAutoBackup checkpoint", () => {
+  beforeEach(() => { const m = new Map<string,string>();
+    (globalThis as any).localStorage = { getItem:(k:string)=>m.get(k)??null,
+      setItem:(k:string,v:string)=>{m.set(k,v)}, clear:()=>m.clear() }; });
+  it("caption has hashtag", () => {
+    expect(buildCaption("IMG_1.HEIC", new Date(2026, 0, 5).getTime(), true))
+      .toContain("#2026_01 #iPhone #Backup");
+    expect(buildCaption("a.jpg", 0, false)).toBe("a.jpg");
+  });
+  it("markUploaded persists + pending delete, no duplicates", () => {
+    markUploaded("id1"); markUploaded("id1"); markUploaded("id2");
+    expect(getUploadedIds()).toEqual(["id1", "id2"]);
+    expect(loadIosSettings().pendingDeleteIds).toEqual(["id1", "id2"]);
+  });
+});
+
+describe("default-on auto backup", () => {
+  it("enabled + videos by default, no manual opt-in", () => {
+    expect(defaultIosSettings.enabled).toBe(true);
+    expect(defaultIosSettings.includeVideos).toBe(true);
+    expect(loadIosSettings().enabled).toBe(true);
+  });
+  it("migrates old stored opt-in defaults to on", () => {
+    saveIosSettings({ ...defaultIosSettings, enabled: false, includeVideos: false });
+    const s = loadIosSettings();
+    expect(s.enabled).toBe(true); expect(s.includeVideos).toBe(true);
+  });
+  it("explicit opt-out is respected", () => {
+    setIosAutoBackupEnabled(false);
+    expect(loadIosSettings().enabled).toBe(false);
+  });
+});
+
+import { isWifi } from "../iosAutoBackup";
+describe("isWifi (WKWebView/VPN unreliable)", () => {
+  it("unknown/wifi/ethernet do not block, only explicit cellular", () => {
+    expect(isWifi("unknown")).toBe(true);
+    expect(isWifi("wifi")).toBe(true);
+    expect(isWifi("ethernet")).toBe(true);
+    expect(isWifi("cellular")).toBe(false);
+  });
+});
+
+import { attemptTelegramConnect } from "../iosAutoBackup";
+describe("attemptTelegramConnect (connected flag must not gate backup)", () => {
+  it("flag true", async () => {
+    expect(await attemptTelegramConnect({ connected: true })).toContain("connected");
+  });
+  it("connect resolves but flag stays false -> proceed", async () => {
+    const c = { connected: false, connect: async () => {} };
+    expect(await attemptTelegramConnect(c)).toContain("proceeding");
+  });
+  it("connect throws -> proceed to scan", async () => {
+    const c = { connected: false, connect: async () => { throw new Error("boom"); } };
+    expect(await attemptTelegramConnect(c)).toContain("proceeding to scan");
+  });
+  it("connect hangs -> timeout, proceed", async () => {
+    const c = { connected: false, connect: () => new Promise(() => {}) };
+    expect(await attemptTelegramConnect(c, 20)).toContain("timeout");
+  });
+  it("no client", async () => {
+    expect(await attemptTelegramConnect(null)).toBe("no client");
+  });
+});

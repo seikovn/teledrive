@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
         : null;
 
       return (
-        <div className="flex min-h-[100dvh] w-screen flex-col items-center justify-center bg-background text-foreground p-6 text-center select-none">
+        <div className="flex min-h-full w-screen flex-col items-center justify-center bg-background text-foreground p-6 text-center select-none">
           <div className="w-full max-w-[420px] rounded-3xl bg-card border border-border/80 px-7 py-9 shadow-[0_12px_36px_-8px_rgba(15,23,42,0.1)] dark:shadow-[0_18px_48px_-8px_rgba(0,0,0,0.65)] flex flex-col items-center">
             {/* Concentric Quiet Vault emblem */}
             <div className="relative flex h-28 w-28 items-center justify-center mb-6">

@@ -1,0 +1,272 @@
+import { invoke } from "@tauri-apps/api/core";
+import { readFile } from "@tauri-apps/plugin-fs";
+import { getClient } from "../telegram/client";
+import { getPlatform } from "../platform";
+
+export interface IosAutoBackupSettings {
+  enabled: boolean; userOptedOut?: boolean; targetType: "saved" | "channel";
+  targetChannelId: string; targetChannelTitle: string;
+  includeVideos: boolean; maxVideoSizeMB: number; wifiOnly: boolean;
+  safeModeDelayMs: number; autoHashtag: boolean; pendingDeleteIds: string[];
+}
+// Auto-backup is ON by default (opt-out in Settings): open app -> iOS asks
+// photo permission -> allow -> everything uploads, no manual selection.
+export const defaultIosSettings: IosAutoBackupSettings = {
+  enabled: true, targetType: "saved", targetChannelId: "",
+  targetChannelTitle: "Saved Messages", includeVideos: true,
+  maxVideoSizeMB: 100, wifiOnly: true, safeModeDelayMs: 1500,
+  autoHashtag: true, pendingDeleteIds: [],
+};
+const SKEY = "teledrive_ios_autobackup_settings";
+const UKEY = "teledrive_ios_uploaded_asset_ids";
+const store = () => (typeof localStorage !== "undefined" ? localStorage : null);
+
+export function loadIosSettings(): IosAutoBackupSettings {
+  try {
+    const r = store()?.getItem(SKEY);
+    if (!r) return { ...defaultIosSettings };
+    const parsed = JSON.parse(r);
+    const merged = { ...defaultIosSettings, ...parsed };
+    // Migration: builds before default-on stored enabled:false/includeVideos:false
+    // as defaults, not as a user choice. Unless the user explicitly opted out
+    // (userOptedOut), turn auto-backup (incl. videos) back on.
+    if (!parsed.userOptedOut) { merged.enabled = true; merged.includeVideos = true; }
+    return merged;
+  } catch { return { ...defaultIosSettings }; }
+}
+export function saveIosSettings(s: IosAutoBackupSettings) { store()?.setItem(SKEY, JSON.stringify(s)); }
+export function setIosAutoBackupEnabled(enabled: boolean) {
+  const s = loadIosSettings();
+  s.enabled = enabled; s.userOptedOut = !enabled; saveIosSettings(s);
+  if (enabled) void ensureIosAutoBackup();
+  else pauseIosAutoBackup();
+}
+export function getUploadedIds(): string[] {
+  try { return JSON.parse(store()?.getItem(UKEY) || "[]"); } catch { return []; }
+}
+export function markUploaded(id: string) {
+  const set = new Set(getUploadedIds()); set.add(id);
+  store()?.setItem(UKEY, JSON.stringify([...set]));
+  const s = loadIosSettings();
+  if (!s.pendingDeleteIds.includes(id)) { s.pendingDeleteIds.push(id); saveIosSettings(s); }
+}
+export function buildCaption(fileName: string, creationDate: number, hashtag: boolean): string {
+  if (!hashtag) return fileName;
+  const d = new Date(creationDate);
+  return `#${d.getFullYear()}_${String(d.getMonth() + 1).padStart(2, "0")} #iPhone #Backup\n${fileName}`;
+}
+export function connectionType(): string {
+  return String((navigator as any)?.connection?.type ?? "unknown");
+}
+/** WKWebView/VPN report connection.type unreliably (often undefined or
+ *  "cellular" on Wi-Fi+VPN). Only an explicit cellular report blocks;
+ *  unknown is treated as Wi-Fi so backup is not silently stalled. */
+export function isWifi(type: string = connectionType()): boolean {
+  return type !== "cellular";
+}
+export async function fetchPostableChannels() {
+  const client: any = getClient();
+  const dialogs = await client.getDialogs({ limit: 100 });
+  return dialogs.filter((d: any) => d.isChannel &&
+    (d.entity?.creator || d.entity?.adminRights?.postMessages))
+    .map((d: any) => ({ id: String(d.id ?? ""), title: d.title || "Channel" }));
+}
+
+export type PhotoAuthStatus = "notDetermined" | "authorized" | "limited" |
+  "denied" | "restricted" | "unsupported";
+export async function photoAuthStatus(request = false): Promise<PhotoAuthStatus> {
+  if (getPlatform() !== "ios") { emit({ lastError: `platform=${getPlatform()}` }); return "unsupported"; }
+  try {
+    const st = await invoke<PhotoAuthStatus>("ios_photo_authorization", { request });
+    emit({ auth: st, lastError: "" });
+    return st;
+  } catch (e: any) {
+    // Never swallow: a missing command/ACL/plist failure must be visible.
+    emit({ auth: "unsupported", lastError: `ios_photo_authorization: ${e?.message ?? e}` });
+    return "unsupported";
+  }
+}
+export function openIosAppSettings() {
+  void invoke("ios_open_app_settings").catch(() => {});
+}
+
+export interface BackupProgress {
+  running: boolean; paused: boolean; current: number; total: number;
+  currentFile: string; failed: number;
+  auth: PhotoAuthStatus | null; waitingWifi: boolean; done: boolean;
+  lastError: string; lastAttemptAt: number; enabled: boolean;
+  telegramConnected: boolean | null; telegramStatus: string;
+  scanStatus: string; scanTotal: number;
+}
+const idle: BackupProgress = { running: false, paused: false, current: 0, total: 0,
+  currentFile: "", failed: 0, auth: null, waitingWifi: false, done: false,
+  lastError: "", lastAttemptAt: 0, enabled: true,
+  telegramConnected: null, telegramStatus: "", scanStatus: "", scanTotal: 0 };
+let progress: BackupProgress = { ...idle };
+const listeners = new Set<(p: BackupProgress) => void>();
+function emit(patch: Partial<BackupProgress>) {
+  progress = { ...progress, ...patch };
+  listeners.forEach((fn) => fn(progress));
+}
+export function getBackupProgress() { return progress; }
+export function subscribeBackupProgress(fn: (p: BackupProgress) => void) {
+  listeners.add(fn); fn(progress);
+  return () => { listeners.delete(fn); };
+}
+let running = false;
+let pauseRequested = false;
+export function pauseIosAutoBackup() {
+  pauseRequested = true;
+  if (running) emit({ paused: true });
+}
+export function resumeIosAutoBackup() {
+  pauseRequested = false;
+  emit({ paused: false });
+  void ensureIosAutoBackup();
+}
+
+const BATCH = 30;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function floodWaitSeconds(err: any): number {
+  const m = String(err?.message ?? err ?? "").match(/FLOOD_WAIT_?(\d+)|wait of (\d+) seconds/i);
+  return m ? Number(m[1] ?? m[2]) : 0;
+}
+
+/** Entry point on app open (authenticated): request permission if needed,
+ *  then upload the whole library in checkpointed batches until done. */
+export async function ensureIosAutoBackup(): Promise<number> {
+  emit({ lastAttemptAt: Date.now() });
+  if (getPlatform() !== "ios" || running) return 0;
+  const s = loadIosSettings();
+  emit({ enabled: s.enabled });
+  if (!s.enabled) { emit({ lastError: "disabled in settings" }); return 0; }
+  const auth = await photoAuthStatus(true); // triggers iOS prompt first time
+  emit({ auth });
+  if (auth !== "authorized" && auth !== "limited") return 0;
+  try { return await runForegroundIosBackup(); }
+  catch (e: any) { emit({ lastError: `backup: ${e?.message ?? e}` }); return 0; }
+}
+
+export async function runForegroundIosBackup(
+  onProgress: (p: BackupProgress) => void = () => {}): Promise<number> {
+  const unsub = subscribeBackupProgress(onProgress);
+  try { return await runLoop(); } finally { unsub(); }
+}
+
+/** GramJS `client.connected` can read false while manual uploads work
+ *  (flag/instance mismatch in WKWebView). It must never gate backup:
+ *  try connect() with a timeout, report the attempt, proceed to scan
+ *  regardless — real sendFile errors surface per file. */
+export async function attemptTelegramConnect(
+  client: any, timeoutMs = 8000): Promise<string> {
+  if (!client) return "no client";
+  if (client.connected) return "connected (flag)";
+  if (typeof client.connect !== "function") return "no connect() — proceeding";
+  try {
+    await Promise.race([client.connect(),
+      sleep(timeoutMs).then(() => { throw new Error(`connect timeout ${timeoutMs}ms`); })]);
+    return client.connected ? "connected after connect()"
+      : "connect() resolved, flag still false — proceeding";
+  } catch (e: any) {
+    return `connect failed: ${e?.message ?? e} — proceeding to scan`;
+  }
+}
+
+async function runLoop(): Promise<number> {
+  const s = loadIosSettings();
+  if (!s.enabled || running || getPlatform() !== "ios") return 0;
+  if (s.wifiOnly && !isWifi()) {
+    emit({ waitingWifi: true, lastError: `waiting Wi-Fi (connection=${connectionType()})` });
+    return 0;
+  }
+  emit({ waitingWifi: false });
+  running = true; pauseRequested = false;
+  let client: any = null;
+  try { client = getClient(); } catch (e: any) {
+    emit({ telegramConnected: false,
+      telegramStatus: `getClient failed: ${e?.message ?? e} — proceeding to scan` });
+  }
+  if (client) {
+    const status = await attemptTelegramConnect(client);
+    emit({ telegramConnected: !!client.connected, telegramStatus: status });
+  }
+  let doneCount = 0; let failed = 0; let grandTotal = 0;
+  emit({ running: true, paused: false, waitingWifi: false, done: false, failed: 0 });
+  try {
+    await invoke("ios_set_keep_screen_on", { enabled: true }).catch(() => {});
+    let peer: any = "me";
+    if (client && s.targetType === "channel" && s.targetChannelId) {
+      try { peer = await client.getEntity(s.targetChannelId); }
+      catch (e: any) { emit({ lastError: `target channel: ${e?.message ?? e}` }); return 0; }
+    }
+    // Loop batches until the library is fully checkpointed (thousands OK).
+    for (;;) {
+      if (pauseRequested) { emit({ paused: true }); break; }
+      let res: any;
+      try {
+        res = await invoke("ios_scan_new_media", {
+          uploadedIds: getUploadedIds(), includeVideos: s.includeVideos,
+          maxVideoSizeMb: s.maxVideoSizeMB, limit: BATCH });
+      } catch (e: any) {
+        emit({ scanStatus: "error", lastError: `scan: ${e?.message ?? e}` });
+        return doneCount;
+      }
+      const items: any[] = res?.items ?? [];
+      if (res?.status) emit({ auth: res.status });
+      if (!grandTotal) grandTotal = res?.total ?? items.length;
+      emit({ total: grandTotal, current: doneCount,
+        scanStatus: String(res?.status ?? "unknown"), scanTotal: res?.total ?? 0 });
+      if (!items.length) {
+        emit({ done: true, lastError: grandTotal > 0
+          ? `scan returned 0 items but total=${grandTotal}` : "" });
+        break;
+      }
+      let progressed = false;
+      for (const it of items) {
+        if (pauseRequested) break;
+        emit({ current: doneCount + 1, total: grandTotal, currentFile: it.fileName });
+        try {
+          const bytes = await readFile(it.filePath);
+          const file = new File([bytes], it.fileName);
+          for (;;) {
+            try {
+              if (!client) throw new Error("telegram client unavailable");
+              await client.sendFile(peer, { file, forceDocument: true, workers: 2,
+                caption: buildCaption(it.fileName, it.creationDate, s.autoHashtag) });
+              break;
+            } catch (err) {
+              const wait = floodWaitSeconds(err);
+              if (!wait) throw err;
+              emit({ currentFile: `${it.fileName} (chờ ${wait}s)` });
+              await sleep(wait * 1000);
+            }
+          }
+          markUploaded(it.localIdentifier); doneCount++; progressed = true;
+          emit({ telegramConnected: true,
+            telegramStatus: "sendFile OK (connected in practice)" });
+        } catch (e: any) { failed++;
+          emit({ failed, lastError: `${it.fileName}: ${e?.message ?? e}` }); }
+        await invoke("ios_cleanup_temp_file", { path: it.filePath }).catch(() => {});
+        if (doneCount > 0 && doneCount % 5 === 0 && s.safeModeDelayMs > 0)
+          await sleep(s.safeModeDelayMs);
+      }
+      if (!progressed) break; // all failed: avoid infinite rescan loop
+    }
+    return doneCount;
+  } catch (e: any) {
+    emit({ lastError: `backup: ${e?.message ?? e}` });
+    return doneCount;
+  } finally {
+    running = false;
+    await invoke("ios_set_keep_screen_on", { enabled: false }).catch(() => {});
+    emit({ running: false, currentFile: "" });
+  }
+}
+export async function smartCleanup(): Promise<boolean> {
+  const s = loadIosSettings();
+  if (!s.pendingDeleteIds.length) return false;
+  const ok = await invoke<boolean>("ios_delete_backed_up_assets",
+    { assetIds: s.pendingDeleteIds });
+  if (ok) { s.pendingDeleteIds = []; saveIosSettings(s); }
+  return ok;
+}

@@ -15,6 +15,7 @@ const HomePage = lazy(() => import("./pages/HomePage"));
 const DriveBrowserPage = lazy(() => import("./pages/DriveBrowserPage"));
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
 const RecentPage = lazy(() => import("./pages/RecentPage"));
+const LinkedChatsPage = lazy(() => import("./pages/LinkedChatsPage"));
 const StarredPage = lazy(() => import("./pages/StarredPage"));
 const TrashPage = lazy(() => import("./pages/TrashPage"));
 const ArchivedPage = lazy(() => import("./pages/ArchivedPage"));
@@ -48,7 +49,7 @@ import { getStorageChannelId } from "./lib/telegram/channelManager";
 // Full-screen spinner fallback
 function LoadingFallback() {
   return (
-    <div className="flex h-[100dvh] min-h-[100dvh] w-screen items-center justify-center bg-background select-none">
+    <div className="flex h-full min-h-full w-screen items-center justify-center bg-background select-none">
       <Loader2 weight="bold" className="h-8 w-8 animate-spin text-[#0B57D0] dark:text-[#A8C7FA]" />
     </div>
   );
@@ -66,7 +67,7 @@ function SplashLoader({
   const hasDeterminate = typeof progress === "number" && progress > 0;
 
   return (
-    <div className="flex h-[100dvh] min-h-[100dvh] w-screen flex-col items-center justify-center bg-background text-foreground gap-4 select-none">
+    <div className="flex h-full min-h-full w-screen flex-col items-center justify-center bg-background text-foreground gap-4 select-none">
       <div className="flex flex-col items-center gap-4">
         <img
           src="/teledrive.png"
@@ -118,6 +119,8 @@ function GuestRoute({ children }: { children: React.ReactNode }) {
 }
 
 import { useTheme } from "./hooks/useTheme";
+import { ensureIosAutoBackup } from "./lib/backup/iosAutoBackup";
+import { IosAutoBackupBanner } from "./components/settings/IosAutoBackupPanel";
 
 function App() {
   useTheme(); // Initialize theme logic
@@ -128,6 +131,15 @@ function App() {
   const { t } = useTranslation("drive");
   const [status, setStatus] = useState(() => t("splash.connecting"));
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void ensureIosAutoBackup().catch(() => {});
+    // Retry: first call may race Telegram connection / permission state.
+    const iv = setInterval(() => void ensureIosAutoBackup().catch(() => {}), 20000);
+    const onVis = () => { if (!document.hidden) void ensureIosAutoBackup().catch(() => {}); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(iv); document.removeEventListener("visibilitychange", onVis); };
+  }, [isAuthenticated]);
   useEffect(() => {
     useSupportStore.getState().initFirstLaunch();
     // Register the WebDAV request bridge once; the listener stays alive for
@@ -277,6 +289,7 @@ function App() {
             <Route path="my-drive" element={<DriveBrowserPage root />} />
             <Route path="gallery" element={<GalleryPage />} />
             <Route path="recent" element={<RecentPage />} />
+            <Route path="linked-chats" element={<LinkedChatsPage />} />
             <Route path="starred" element={<StarredPage />} />
             <Route path="trash" element={<TrashPage />} />
             <Route path="archived" element={<ArchivedPage />} />
@@ -315,6 +328,7 @@ function App() {
           <WhatsNewDialog />
         </Suspense>
       )}
+      <IosAutoBackupBanner />
       <UnlockEncryptionDialog />
       <LockScreen />
       <Toaster />
