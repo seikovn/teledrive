@@ -65,3 +65,15 @@ describe("attemptTelegramConnect (connected flag must not gate backup)", () => {
     expect(await attemptTelegramConnect(null)).toBe("no client");
   });
 });
+
+import { waitForClient } from "../iosAutoBackup";
+describe("waitForClient (init race, bounded)", () => {
+  it("returns once client initializes", async () => {
+    let n = 0;
+    const c = await waitForClient(() => { if (++n < 3) throw new Error("not initialized"); return { ok: 1 }; }, 1000, 1);
+    expect(c.ok).toBe(1);
+  });
+  it("throws after timeout instead of gating forever", async () => {
+    await expect(waitForClient(() => { throw new Error("nope"); }, 10, 1)).rejects.toThrow("nope");
+  });
+});

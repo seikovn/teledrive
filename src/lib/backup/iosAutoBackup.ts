@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { readFile } from "@tauri-apps/plugin-fs";
 import { getClient } from "../telegram/client";
 import { getPlatform } from "../platform";
 
@@ -157,6 +156,34 @@ export async function runForegroundIosBackup(
  *  (flag/instance mismatch in WKWebView). It must never gate backup:
  *  try connect() with a timeout, report the attempt, proceed to scan
  *  regardless — real sendFile errors surface per file. */
+/** Wait briefly for the Telegram client to finish initializing (session
+ *  restore races app-open backup). Bounded: after timeout we proceed
+ *  anyway — this must not become a gate again. */
+export async function waitForClient(
+  getter: () => any = getClient, timeoutMs = 15000, stepMs = 500): Promise<any> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try { return getter(); } catch (e) {
+      if (Date.now() >= deadline) throw e;
+      await sleep(stepMs);
+    }
+  }
+}
+
+/** Read a scanner temp file via native command. plugin-fs readFile is
+ *  blocked by capability scope on the iOS container tmp path. */
+export async function readTempFileBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
+  const raw: any = await invoke("ios_read_temp_file", { path });
+  if (raw instanceof ArrayBuffer) return new Uint8Array(raw);
+  if (ArrayBuffer.isView(raw)) {
+    const out = new Uint8Array(new ArrayBuffer(raw.byteLength));
+    out.set(new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength));
+    return out;
+  }
+  if (Array.isArray(raw)) return Uint8Array.from(raw);
+  throw new Error("ios_read_temp_file: unexpected response");
+}
+
 export async function attemptTelegramConnect(
   client: any, timeoutMs = 8000): Promise<string> {
   if (!client) return "no client";
@@ -182,9 +209,9 @@ async function runLoop(): Promise<number> {
   emit({ waitingWifi: false });
   running = true; pauseRequested = false;
   let client: any = null;
-  try { client = getClient(); } catch (e: any) {
+  try { client = await waitForClient(); } catch (e: any) {
     emit({ telegramConnected: false,
-      telegramStatus: `getClient failed: ${e?.message ?? e} — proceeding to scan` });
+      telegramStatus: `client not ready after wait: ${e?.message ?? e} — proceeding to scan` });
   }
   if (client) {
     const status = await attemptTelegramConnect(client);
@@ -226,7 +253,7 @@ async function runLoop(): Promise<number> {
         if (pauseRequested) break;
         emit({ current: doneCount + 1, total: grandTotal, currentFile: it.fileName });
         try {
-          const bytes = await readFile(it.filePath);
+          const bytes = await readTempFileBytes(it.filePath);
           const file = new File([bytes], it.fileName);
           for (;;) {
             try {

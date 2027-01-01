@@ -112,8 +112,38 @@ pub async fn ios_delete_backed_up_assets(asset_ids: Vec<String>) -> Result<bool,
     #[cfg(not(target_os = "ios"))] { let _ = asset_ids; Ok(false) }
 }
 
+/// Only files the native scanner wrote may be read/deleted through these
+/// commands: canonical path must sit directly in `<temp>/teledrive_sync/`.
+/// (plugin-fs readFile cannot express the iOS app-container tmp path in its
+/// capability scope — device error "forbidden path ... not allowed on scope
+/// for allow-read-file" — so bytes come back via a native command instead.)
+fn guarded_temp_file(path: &str) -> Result<std::path::PathBuf, String> {
+    let canon = std::fs::canonicalize(path)
+        .map_err(|e| format!("temp file not found: {e}"))?;
+    let sync_dir = std::env::temp_dir().join("teledrive_sync");
+    let sync_canon = std::fs::canonicalize(&sync_dir)
+        .map_err(|e| format!("teledrive_sync dir missing: {e}"))?;
+    if canon.parent() != Some(sync_canon.as_path()) || !canon.is_file() {
+        return Err("path outside teledrive_sync temp dir".into());
+    }
+    Ok(canon)
+}
+
+#[tauri::command]
+pub async fn ios_read_temp_file(path: String) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let file = guarded_temp_file(&path)?;
+        let len = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
+        const MAX: u64 = 512 * 1024 * 1024;
+        if len > MAX { return Err(format!("temp file too large: {len} bytes")); }
+        let bytes = std::fs::read(&file).map_err(|e| format!("read temp file: {e}"))?;
+        Ok(tauri::ipc::Response::new(bytes))
+    }).await.map_err(|e| format!("read temp file task: {e}"))?
+}
+
 #[tauri::command]
 pub fn ios_cleanup_temp_file(path: String) {
-    #[cfg(target_os = "ios")] native::remove_temp(path);
-    #[cfg(not(target_os = "ios"))] let _ = path;
+    if let Ok(file) = guarded_temp_file(&path) {
+        let _ = std::fs::remove_file(file);
+    }
 }

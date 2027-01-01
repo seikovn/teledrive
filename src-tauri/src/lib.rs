@@ -3137,6 +3137,7 @@ pub fn run() {
             ios_photo_backup::ios_scan_new_media,
             ios_photo_backup::ios_delete_backed_up_assets,
             ios_photo_backup::ios_cleanup_temp_file,
+            ios_photo_backup::ios_read_temp_file,
             ios_photo_backup::ios_photo_authorization,
             ios_photo_backup::ios_open_app_settings,
             media_stream::register_media_stream,
