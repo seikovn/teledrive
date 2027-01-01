@@ -13,7 +13,7 @@ export function IosAutoBackupBanner() {
   const [p, setP] = useState<BackupProgress | null>(null);
   useEffect(() => subscribeBackupProgress(setP), []);
   if (getPlatform() !== "ios" || !p) return null;
-  const bar = "fixed left-3 right-3 bottom-[calc(var(--mobile-dock-clearance)+12px)] z-[9999] rounded-2xl border border-border bg-background/95 p-3 shadow-lg text-sm space-y-2";
+  const bar = "fixed left-3 right-3 bottom-[calc(var(--mobile-dock-clearance)+12px)] z-30 rounded-2xl border border-border bg-background/95 p-3 shadow-lg text-sm space-y-2";
   if (p.auth === "denied" || p.auth === "restricted") return (
     <div className={bar}>
       <p>📷 TeleDrive chưa được cấp quyền ảnh nên chưa tự sao lưu được.
@@ -31,7 +31,7 @@ export function IosAutoBackupBanner() {
   if (!p.running && !p.paused) return null;
   return (
     <div className={bar}>
-      <p>{p.paused ? "⏸ Đã tạm dừng sao lưu ảnh" :
+      <p className="break-words [overflow-wrap:anywhere]">{p.paused ? "⏸ Đã tạm dừng sao lưu ảnh" :
         `📷 Đang tự sao lưu ảnh/video: ${p.current}/${p.total}`}
         {p.currentFile ? ` — ${p.currentFile}` : ""}
         {p.failed ? ` (lỗi ${p.failed})` : ""}</p>
@@ -68,9 +68,9 @@ export default function IosAutoBackupPanel() {
         : "Đã sao lưu xong"}</p>
       <small>Chạm để thoát chế độ tiết kiệm pin</small>
     </div>);
-  const row = "flex items-center gap-2 text-sm";
+  const row = "flex items-center gap-2 text-sm min-w-0 flex-wrap";
   return (
-    <div className="p-4 rounded-2xl border border-border/70 space-y-3">
+    <div className="p-4 rounded-2xl border border-border/70 space-y-3 max-w-full min-w-0 overflow-hidden">
       <h3 className="font-semibold">Tự động sao lưu ảnh/video iPhone</h3>
       <p className="text-sm text-muted-foreground">
         Bấm Upload → cho phép truy cập ảnh → toàn bộ ảnh/video tự tải lên,
@@ -87,7 +87,7 @@ export default function IosAutoBackupPanel() {
         onChange={(e) => { setIosAutoBackupEnabled(e.target.checked); setS(loadIosSettings()); }} />
         Tự động sao lưu khi mở app</label>
       <label className={row}>Đích:
-        <select value={s.targetType === "saved" ? "saved" : s.targetChannelId}
+        <select className="min-w-0 max-w-full flex-1 truncate" value={s.targetType === "saved" ? "saved" : s.targetChannelId}
           onChange={(e) => e.target.value === "saved"
             ? update({ targetType: "saved", targetChannelId: "", targetChannelTitle: "Saved Messages" })
             : update({ targetType: "channel", targetChannelId: e.target.value,
@@ -103,9 +103,9 @@ export default function IosAutoBackupPanel() {
       <label className={row}><input type="checkbox" checked={s.autoHashtag}
         onChange={(e) => update({ autoHashtag: e.target.checked })} />
         Hashtag #YYYY_MM #iPhone #Backup</label>
-      {progress?.running && <p className="text-sm">
+      {progress?.running && <p className="text-sm break-all [overflow-wrap:anywhere]">
         Đang sao lưu {progress.current}/{progress.total}: {progress.currentFile}</p>}
-      <div className="text-xs text-muted-foreground space-y-1 border-t pt-2">
+      <div className="text-xs text-muted-foreground space-y-1 border-t pt-2 break-all [overflow-wrap:anywhere]">
         <p>Chẩn đoán: nền tảng={getPlatform()} · quyền ảnh={auth ?? progress?.auth ?? "chưa kiểm tra"}
           · bật={String(s.enabled)} · đang chạy={String(!!progress?.running)}
           · tiến độ={progress?.current ?? 0}/{progress?.total ?? 0} · lỗi={progress?.failed ?? 0}
