@@ -25,6 +25,14 @@ import {
 import { TeleFile } from "@/lib/types";
 import { isEditableFile } from "@/lib/files/editableTypes";
 import { useTranslation } from "react-i18next";
+import { FolderColorPicker } from "./FolderColorPicker";
+import { LockDialog, type LockDialogMode } from "./LockDialog";
+import { useEncryptedLockEnabled, usePinLockEnabled } from "@/lib/secure/lockSettings";
+import { lockNow } from "@/lib/secure/tdlock";
+import { PinLockDialog, type PinLockDialogMode } from "./PinLockDialog";
+import { pinLockNow } from "@/lib/secure/pinLock";
+import { Lock, LockOpen } from "@phosphor-icons/react";
+import { useFileActions } from "@/hooks/useFileActions";
 
 interface FileContextMenuProps {
   file: TeleFile;
@@ -62,6 +70,12 @@ export const FileContextMenu = React.memo(function FileContextMenu({
   onGetInfo,
 }: FileContextMenuProps) {
   const { t } = useTranslation("files");
+  const { setFolderColor, lockItem, unlockDownload, changeLockPassword,
+    setPinLock, changePinLock, removePinLock } = useFileActions();
+  const lockEnabled = useEncryptedLockEnabled();
+  const pinEnabled = usePinLockEnabled();
+  const [lockMode, setLockMode] = React.useState<LockDialogMode | null>(null);
+  const [pinMode, setPinMode] = React.useState<PinLockDialogMode | null>(null);
   const isDirectory = file.mime === "inode/directory" || file.mime === "application/x-directory";
 
   return (
@@ -153,6 +167,59 @@ export const FileContextMenu = React.memo(function FileContextMenu({
           </ContextMenuItem>
         )}
 
+        {!file.trashed && !file.archived && !file.lock && lockEnabled && (
+          <ContextMenuItem onClick={() => setLockMode("lock")}
+            className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+            <Lock className="h-4 w-4 shrink-0" /><span>Lock with encryption…</span>
+          </ContextMenuItem>
+        )}
+        {!file.trashed && file.lock?.kind === "file" && (
+          <ContextMenuItem onClick={() => setLockMode("unlock-download")}
+            className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+            <LockOpen className="h-4 w-4 shrink-0" /><span>Unlock &amp; download…</span>
+          </ContextMenuItem>
+        )}
+        {!file.trashed && file.lock && (
+          <>
+            <ContextMenuItem onClick={() => setLockMode("change-password")}
+              className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+              <Lock className="h-4 w-4 shrink-0" /><span>Change lock password…</span>
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => lockNow(file.lock?.groupId ?? file.id)}
+              className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+              <Lock className="h-4 w-4 shrink-0" /><span>Lock now</span>
+            </ContextMenuItem>
+          </>
+        )}
+        {!file.trashed && !file.archived && !file.lock && !file.pinLock && pinEnabled && (
+          <ContextMenuItem onClick={() => setPinMode("set")}
+            className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+            <Lock className="h-4 w-4 shrink-0" /><span>Lock with PIN… (app-level only)</span>
+          </ContextMenuItem>
+        )}
+        {!file.trashed && file.pinLock && (
+          <>
+            <ContextMenuItem onClick={() => setPinMode("change")}
+              className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+              <Lock className="h-4 w-4 shrink-0" /><span>Change PIN…</span>
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => setPinMode("remove")}
+              className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+              <LockOpen className="h-4 w-4 shrink-0" /><span>Remove PIN lock…</span>
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => pinLockNow(file.id)}
+              className="flex items-center gap-2.5 px-3 py-2.5 text-xs font-medium cursor-pointer rounded-xl">
+              <Lock className="h-4 w-4 shrink-0" /><span>Lock now (PIN)</span>
+            </ContextMenuItem>
+          </>
+        )}
+        {isDirectory && !file.trashed && !file.archived && (
+          <FolderColorPicker
+            value={file.color}
+            onChange={(color) => void setFolderColor(file, color)}
+          />
+        )}
+
         {onGetInfo && (
           <ContextMenuItem
             onClick={() => onGetInfo(file)}
@@ -223,6 +290,22 @@ export const FileContextMenu = React.memo(function FileContextMenu({
           </>
         ) : null}
       </ContextMenuContent>
+      {lockMode && (
+        <LockDialog file={file} mode={lockMode} open onClose={() => setLockMode(null)}
+          onSubmit={async (pw, newPw) => {
+            if (lockMode === "lock") await lockItem(file, pw);
+            else if (lockMode === "unlock-download") await unlockDownload(file, pw);
+            else if (lockMode === "change-password" && newPw) await changeLockPassword(file, pw, newPw);
+          }} />
+      )}
+      {pinMode && (
+        <PinLockDialog file={file} mode={pinMode} open onClose={() => setPinMode(null)}
+          onSubmit={async (pin, newPin) => {
+            if (pinMode === "set") await setPinLock(file, pin);
+            else if (pinMode === "change" && newPin) await changePinLock(file, pin, newPin);
+            else if (pinMode === "remove") await removePinLock(file, pin);
+          }} />
+      )}
     </ContextMenu>
   );
 });

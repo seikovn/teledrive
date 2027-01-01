@@ -8,6 +8,8 @@ import {
   Clock,
   CloudArrowUp,
   CloudCheck,
+  FolderPlus,
+  FolderSimplePlus,
   HardDrives,
   Images,
   PaperPlaneTilt,
@@ -63,6 +65,7 @@ export default function HomePage() {
   const backupLastResult = useBackupProgressStore((s) => s.lastResult);
 
   const {
+    createFolder,
     renameFile,
     toggleStar,
     moveToTrash,
@@ -71,6 +74,8 @@ export default function HomePage() {
     toggleOffline,
   } = useFileActions();
 
+  const [createFolderOpen, setCreateFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
   const [renameTarget, setRenameTarget] = useState<TeleFile | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const recentGridRef = useRef<HTMLDivElement | null>(null);
@@ -190,6 +195,15 @@ export default function HomePage() {
 
   const handleDownload = (file: TeleFile) => {
     window.dispatchEvent(new CustomEvent("teledrive-download-file", { detail: file }));
+  };
+
+  const submitCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newFolderName.trim();
+    if (!name) return;
+    await createFolder(name, "/");
+    setNewFolderName("");
+    setCreateFolderOpen(false);
   };
 
   const openRename = (file: TeleFile) => {
@@ -323,14 +337,36 @@ export default function HomePage() {
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
                   {t("home.recent.emptyBody", "Upload photos, videos, or documents to see them here instantly.")}
                 </p>
-                <Button
-                  size="sm"
-                  onClick={() => window.dispatchEvent(new Event("teledrive-trigger-upload"))}
-                  className="rounded-full h-9 px-4 text-xs font-semibold cursor-pointer"
-                >
-                  <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
-                  {t("newMenu.fileUpload", "File upload")}
-                </Button>
+                {/* Same 3 actions as the Files empty state (original layout) */}
+                <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 justify-center max-w-xs sm:max-w-none mx-auto pt-1">
+                  <Button
+                    onClick={() => window.dispatchEvent(new Event("teledrive-trigger-upload"))}
+                    className="w-full sm:w-auto rounded-full font-semibold px-5 h-10 text-xs shadow-xs cursor-pointer"
+                  >
+                    <UploadSimple weight="bold" className="mr-1.5 h-3.5 w-3.5" />
+                    {t("newMenu.fileUpload", "File upload")}
+                  </Button>
+                  <div className="flex items-center gap-2.5 w-full sm:w-auto justify-center">
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        window.dispatchEvent(new Event("teledrive-trigger-folder-upload"))
+                      }
+                      className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-10 text-xs border-border bg-card text-foreground hover:bg-muted cursor-pointer whitespace-nowrap"
+                    >
+                      <FolderPlus weight="duotone" className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                      {tf("browser.emptyState.uploadFolder", "Upload Folder")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => setCreateFolderOpen(true)}
+                      className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-10 text-xs border-border bg-card text-foreground hover:bg-muted cursor-pointer whitespace-nowrap"
+                    >
+                      <FolderSimplePlus weight="duotone" className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                      {tf("browser.emptyState.newFolder", "New Folder")}
+                    </Button>
+                  </div>
+                </div>
               </div>
             ) : (
               <div
@@ -425,6 +461,7 @@ export default function HomePage() {
                           count,
                           defaultValue: count === 1 ? "1 item" : "{{count}} items",
                         })}
+                        color={folder.color}
                       />
                     </button>
                   );
@@ -582,6 +619,37 @@ export default function HomePage() {
           </section>
         </aside>
       </div>
+
+      {/* Create-folder dialog (same as Files empty state, root level) */}
+      <Dialog open={createFolderOpen} onOpenChange={setCreateFolderOpen}>
+        <DialogContent className="max-w-sm sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tf("browser.dialogs.createFolder.title", "New folder")}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={submitCreateFolder} className="space-y-4">
+            <Input
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              placeholder={tf("browser.dialogs.createFolder.placeholder", "Folder name")}
+              autoFocus
+              className="rounded-xl h-10 px-3.5 text-base sm:text-[13px] border-border bg-muted/40"
+            />
+            <DialogFooter className="gap-2 justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setCreateFolderOpen(false)}
+                className="cursor-pointer"
+              >
+                {tf("browser.dialogs.cancel", "Cancel")}
+              </Button>
+              <Button type="submit" disabled={!newFolderName.trim()} className="cursor-pointer">
+                {tf("browser.dialogs.createFolder.submit", "Create")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Inline Rename Dialog for Home Recent card 3-dot menu */}
       <Dialog

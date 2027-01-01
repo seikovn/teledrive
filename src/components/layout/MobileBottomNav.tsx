@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { GearSix, HardDrives, House, Images } from "@phosphor-icons/react";
@@ -11,17 +11,14 @@ import { cn } from "@/lib/utils";
 export const MOBILE_DOCK_SURFACE_CLASS =
   "bg-white/90 dark:bg-[#141518]/90 backdrop-blur-md border border-slate-900/[0.08] dark:border-white/[0.11] shadow-[0_8px_24px_-4px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_32px_-4px_rgba(0,0,0,0.75),0_2px_8px_rgba(0,0,0,0.5)]";
 
-interface MobileBottomNavProps {
-  /** Optional detached circular action button (e.g. `<NewActionButton isFab />`) paired on the same row. */
-  action?: React.ReactNode;
-}
+
 
 /**
  * Shared 4-destination floating mobile dock (Home · Files · Gallery · Settings).
  * Uses pill-in-pill active indicators, Phosphor weight switching (`regular` → `fill`),
  * a zero-blur bottom fade scrim, and honors safe-area insets.
  */
-export function MobileBottomNav({ action }: MobileBottomNavProps) {
+export function MobileBottomNav() {
   const location = useLocation();
   const { t } = useTranslation("drive");
 
@@ -47,7 +44,7 @@ export function MobileBottomNav({ action }: MobileBottomNavProps) {
           aria-label={t("nav.mobileNavLabel", "Primary navigation")}
           className={cn(
             "pointer-events-auto flex items-center justify-around gap-0.5 h-[var(--mobile-nav-height)] rounded-full p-1.5",
-            action ? "flex-1 min-w-0 max-w-[380px]" : "w-full max-w-[380px]",
+            "w-full max-w-[380px]",
             MOBILE_DOCK_SURFACE_CLASS
           )}
         >
@@ -88,19 +85,13 @@ export function MobileBottomNav({ action }: MobileBottomNavProps) {
                   weight={isActive ? "fill" : "regular"}
                   className="relative h-5 w-5 shrink-0"
                 />
-                <span
-                  className={cn(
-                    "relative text-[11px] leading-none font-medium tracking-tight truncate max-w-full px-1 mt-0.5",
-                    action && "hidden min-[360px]:block"
-                  )}
-                >
+                <span className="relative text-[11px] leading-none font-medium tracking-tight truncate max-w-full px-1 mt-0.5">
                   {item.label}
                 </span>
               </Link>
             );
           })}
         </nav>
-        {action && <div className="pointer-events-auto shrink-0">{action}</div>}
       </div>
     </>
   );
