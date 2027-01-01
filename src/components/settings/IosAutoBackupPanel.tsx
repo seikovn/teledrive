@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 import { getPlatform, viewportDiagnostics } from "@/lib/platform";
 import {
   IosAutoBackupSettings, loadIosSettings, saveIosSettings, setIosAutoBackupEnabled,
-  fetchPostableChannels, ensureIosAutoBackup, smartCleanup, BackupProgress,
+  fetchPostableChannels, smartCleanup, BackupProgress,
   subscribeBackupProgress, pauseIosAutoBackup, resumeIosAutoBackup,
-  photoAuthStatus, openIosAppSettings, PhotoAuthStatus, connectionType,
+  photoAuthStatus, openIosAppSettings, PhotoAuthStatus, connectionType, startIosAutoBackup,
 } from "@/lib/backup/iosAutoBackup";
 
 /** Global progress/permission banner — visible anywhere in the app. */
@@ -19,6 +19,12 @@ export function IosAutoBackupBanner() {
       <p>📷 TeleDrive chưa được cấp quyền ảnh nên chưa tự sao lưu được.
         Vào Cài đặt iOS → TeleDrive → Ảnh → chọn “Tất cả ảnh”.</p>
       <Button size="sm" onClick={openIosAppSettings}>Mở Cài đặt iOS</Button>
+    </div>);
+  if (p.needsStart && !p.running) return (
+    <div className={bar}>
+      <p>📷 Sao lưu ảnh/video iPhone lên Telegram — toàn bộ thư viện, không chọn thủ công, đã tải rồi không tải lại.</p>
+      <Button size="sm" className="w-full" onClick={() => void startIosAutoBackup()}>
+        ⬆ Upload — bắt đầu sao lưu</Button>
     </div>);
   if (p.waitingWifi && !p.running) return (
     <div className={bar}><p>📷 Tự sao lưu ảnh đang chờ Wi-Fi (tắt “Chỉ khi Wi-Fi” trong Settings để chạy bằng 4G/5G).</p></div>);
@@ -67,8 +73,9 @@ export default function IosAutoBackupPanel() {
     <div className="p-4 rounded-2xl border border-border/70 space-y-3">
       <h3 className="font-semibold">Tự động sao lưu ảnh/video iPhone</h3>
       <p className="text-sm text-muted-foreground">
-        Mặc định bật: mở app, cho phép truy cập ảnh là toàn bộ ảnh/video tự tải lên,
-        không cần chọn thủ công. Đã tải rồi thì không tải lại.</p>
+        Bấm Upload → cho phép truy cập ảnh → toàn bộ ảnh/video tự tải lên,
+        không cần chọn thủ công. Đã tải rồi thì không tải lại.
+        Sau lần đầu, mở app là tự chạy tiếp.</p>
       {(auth === "denied" || auth === "restricted") && (
         <div className="text-sm space-y-2">
           <p>⚠️ Chưa có quyền ảnh. Vào Cài đặt iOS → TeleDrive → Ảnh → “Tất cả ảnh”.</p>
@@ -104,16 +111,16 @@ export default function IosAutoBackupPanel() {
           · tiến độ={progress?.current ?? 0}/{progress?.total ?? 0} · lỗi={progress?.failed ?? 0}
           · chờ Wi-Fi={String(!!progress?.waitingWifi)} (kết nối={connectionType()})
           · Telegram={progress?.telegramStatus || (progress?.telegramConnected == null ? "chưa kiểm tra" : String(progress.telegramConnected))}
-          · quét={progress?.scanStatus || "chưa quét"}/{progress?.scanTotal ?? 0}</p>
+          · quét={progress?.scanStatus || "chưa quét"}/{progress?.scanTotal ?? 0} · đã bắt đầu={String(!!s.userStarted)}</p>
         <p>Viewport: {viewportDiagnostics()}</p>
         {progress?.lastError && <p className="text-destructive">Lỗi gần nhất: {progress.lastError}</p>}
         {progress?.lastAttemptAt ? <p>Lần thử gần nhất: {new Date(progress.lastAttemptAt).toLocaleTimeString()}</p> : null}
       </div>
       <div className="flex gap-2 flex-wrap">
         <Button size="sm" onClick={async () => {
-          const st = await photoAuthStatus(true); setAuth(st);
-          await ensureIosAutoBackup(); setAuth(await photoAuthStatus(false));
-        }}>Xin quyền ảnh & sao lưu ngay</Button>
+          await startIosAutoBackup(); setS(loadIosSettings());
+          setAuth(await photoAuthStatus(false));
+        }}>{s.userStarted ? "Sao lưu ngay" : "⬆ Upload — bắt đầu sao lưu"}</Button>
         {progress?.running && !progress.paused &&
           <Button size="sm" variant="outline" onClick={pauseIosAutoBackup}>Tạm dừng</Button>}
         {progress?.paused &&

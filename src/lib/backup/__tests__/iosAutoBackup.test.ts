@@ -77,3 +77,25 @@ describe("waitForClient (init race, bounded)", () => {
     await expect(waitForClient(() => { throw new Error("nope"); }, 10, 1)).rejects.toThrow("nope");
   });
 });
+
+import { backupGate, startIosAutoBackup } from "../iosAutoBackup";
+describe("upload-first flow (tap -> permission -> progress)", () => {
+  it("first use: app open must not auto-run", () => {
+    expect(backupGate({ ...defaultIosSettings }, 0, "notDetermined", false)).toBe("needs-start");
+    expect(backupGate({ ...defaultIosSettings }, 0, "authorized", false)).toBe("needs-start");
+  });
+  it("user tap runs; after started, app open auto-resumes", () => {
+    expect(backupGate({ ...defaultIosSettings }, 0, "notDetermined", true)).toBe("run");
+    expect(backupGate({ ...defaultIosSettings, userStarted: true }, 0, null, false)).toBe("run");
+  });
+  it("pre-flow user already uploading keeps auto-resuming", () => {
+    expect(backupGate({ ...defaultIosSettings }, 30, "authorized", false)).toBe("run");
+  });
+  it("toggle off stops everything", () => {
+    expect(backupGate({ ...defaultIosSettings, enabled: false, userStarted: true }, 30, "authorized", true)).toBe("disabled");
+  });
+  it("start tap persists consent flag", async () => {
+    await startIosAutoBackup();
+    expect(loadIosSettings().userStarted).toBe(true);
+  });
+});

@@ -3,13 +3,15 @@ import { getClient } from "../telegram/client";
 import { getPlatform } from "../platform";
 
 export interface IosAutoBackupSettings {
-  enabled: boolean; userOptedOut?: boolean; targetType: "saved" | "channel";
+  enabled: boolean; userOptedOut?: boolean; userStarted?: boolean; targetType: "saved" | "channel";
   targetChannelId: string; targetChannelTitle: string;
   includeVideos: boolean; maxVideoSizeMB: number; wifiOnly: boolean;
   safeModeDelayMs: number; autoHashtag: boolean; pendingDeleteIds: string[];
 }
-// Auto-backup is ON by default (opt-out in Settings): open app -> iOS asks
-// photo permission -> allow -> everything uploads, no manual selection.
+// Flow (user-corrected): Step 1 tap Upload -> Step 2 iOS photo permission
+// prompt -> Step 3 upload progress. First use never auto-prompts/uploads
+// on app open; after the user starts once (userStarted), later opens
+// auto-resume. Settings toggle off stops everything.
 export const defaultIosSettings: IosAutoBackupSettings = {
   enabled: true, targetType: "saved", targetChannelId: "",
   targetChannelTitle: "Saved Messages", includeVideos: true,
@@ -37,8 +39,20 @@ export function saveIosSettings(s: IosAutoBackupSettings) { store()?.setItem(SKE
 export function setIosAutoBackupEnabled(enabled: boolean) {
   const s = loadIosSettings();
   s.enabled = enabled; s.userOptedOut = !enabled; saveIosSettings(s);
-  if (enabled) void ensureIosAutoBackup();
-  else pauseIosAutoBackup();
+  if (!enabled) { pauseIosAutoBackup(); emit({ enabled: false, needsStart: false }); }
+  else if (s.userStarted) void ensureIosAutoBackup();
+  else emit({ enabled: true, needsStart: true }); // wait for Upload tap
+}
+/** Pure gate: what an app-open (non-user-initiated) attempt may do. */
+export function backupGate(s: IosAutoBackupSettings, uploadedCount: number,
+  auth: PhotoAuthStatus | null, userInitiated: boolean):
+  "disabled" | "needs-start" | "run" {
+  if (!s.enabled) return "disabled";
+  if (userInitiated || s.userStarted) return "run";
+  // Existing users from before this flow: already authorized and already
+  // uploading -> they have effectively started; keep auto-resuming.
+  if ((auth === "authorized" || auth === "limited") && uploadedCount > 0) return "run";
+  return "needs-start";
 }
 export function getUploadedIds(): string[] {
   try { return JSON.parse(store()?.getItem(UKEY) || "[]"); } catch { return []; }
@@ -95,12 +109,12 @@ export interface BackupProgress {
   auth: PhotoAuthStatus | null; waitingWifi: boolean; done: boolean;
   lastError: string; lastAttemptAt: number; enabled: boolean;
   telegramConnected: boolean | null; telegramStatus: string;
-  scanStatus: string; scanTotal: number;
+  scanStatus: string; scanTotal: number; needsStart: boolean;
 }
 const idle: BackupProgress = { running: false, paused: false, current: 0, total: 0,
   currentFile: "", failed: 0, auth: null, waitingWifi: false, done: false,
   lastError: "", lastAttemptAt: 0, enabled: true,
-  telegramConnected: null, telegramStatus: "", scanStatus: "", scanTotal: 0 };
+  telegramConnected: null, telegramStatus: "", scanStatus: "", scanTotal: 0, needsStart: false };
 let progress: BackupProgress = { ...idle };
 const listeners = new Set<(p: BackupProgress) => void>();
 function emit(patch: Partial<BackupProgress>) {
@@ -121,7 +135,16 @@ export function pauseIosAutoBackup() {
 export function resumeIosAutoBackup() {
   pauseRequested = false;
   emit({ paused: false });
-  void ensureIosAutoBackup();
+  void startIosAutoBackup(); // user tap = consent to start/resume
+}
+/** Step 1 (Upload tap): persist consent, then Step 2 permission prompt
+ *  and Step 3 progress happen inside ensureIosAutoBackup. */
+export async function startIosAutoBackup(): Promise<number> {
+  const s = loadIosSettings();
+  s.userStarted = true; s.enabled = true; s.userOptedOut = false;
+  saveIosSettings(s);
+  emit({ enabled: true, needsStart: false });
+  return ensureIosAutoBackup(true);
 }
 
 const BATCH = 30;
@@ -131,15 +154,25 @@ function floodWaitSeconds(err: any): number {
   return m ? Number(m[1] ?? m[2]) : 0;
 }
 
-/** Entry point on app open (authenticated): request permission if needed,
- *  then upload the whole library in checkpointed batches until done. */
-export async function ensureIosAutoBackup(): Promise<number> {
+/** App-open entry: auto-resumes only after the user started once.
+ *  userInitiated=true is the Upload tap (Step 1) -> permission (Step 2)
+ *  -> progress (Step 3). */
+export async function ensureIosAutoBackup(userInitiated = false): Promise<number> {
   emit({ lastAttemptAt: Date.now() });
   if (getPlatform() !== "ios" || running) return 0;
   const s = loadIosSettings();
   emit({ enabled: s.enabled });
-  if (!s.enabled) { emit({ lastError: "disabled in settings" }); return 0; }
-  const auth = await photoAuthStatus(true); // triggers iOS prompt first time
+  if (!s.enabled) { emit({ needsStart: false, lastError: "disabled in settings" }); return 0; }
+  if (!userInitiated && !s.userStarted) {
+    const known = await photoAuthStatus(false); // never prompts
+    if (backupGate(s, getUploadedIds().length, known, false) === "needs-start") {
+      emit({ needsStart: true, auth: known });
+      return 0;
+    }
+    s.userStarted = true; saveIosSettings(s); // pre-flow user, migrate
+  }
+  emit({ needsStart: false });
+  const auth = await photoAuthStatus(true); // Step 2: iOS prompt if needed
   emit({ auth });
   if (auth !== "authorized" && auth !== "limited") return 0;
   try { return await runForegroundIosBackup(); }
