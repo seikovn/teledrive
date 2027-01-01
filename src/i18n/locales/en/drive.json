@@ -154,7 +154,12 @@
     "fileUpload": "File upload",
     "folderUpload": "Folder upload",
     "upload": "Upload",
-    "photoUpload": "Photos & Videos"
+    "photoUpload": "Photos & Videos",
+    "uploadBackup": "Upload — back up photos & videos",
+    "manualUpload": "Manual upload",
+    "manualPhotoUpload": "Manual: photos & videos",
+    "manualFileUpload": "Manual: file upload",
+    "manualFolderUpload": "Manual: folder upload"
   },
   "search": {
     "placeholder": "Search in Drive",

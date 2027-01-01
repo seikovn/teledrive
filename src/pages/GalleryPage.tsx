@@ -22,6 +22,8 @@ import {
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
+import { getPlatform } from "@/lib/platform";
+import { startIosAutoBackup } from "@/lib/backup/iosAutoBackup";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1006,14 +1008,33 @@ function GalleryEmptyState({
           )}
         </p>
       </div>
-      <div className="flex items-center justify-center gap-2.5 pt-1">
-        <Button
-          onClick={onUpload}
-          className="rounded-full h-10 px-5 text-xs font-semibold cursor-pointer"
-        >
-          <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
-          {t("gallery.uploadMedia", "Upload photos")}
-        </Button>
+      <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+        {getPlatform() === "ios" ? (
+          <>
+            <Button
+              onClick={() => void startIosAutoBackup()}
+              className="rounded-full h-10 px-5 text-xs font-semibold cursor-pointer"
+            >
+              <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
+              {t("newMenu.uploadBackup", "Upload — back up photos & videos")}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={onUpload}
+              className="rounded-full h-10 px-5 text-xs font-medium cursor-pointer"
+            >
+              {t("newMenu.manualPhotoUpload", "Manual: photos & videos")}
+            </Button>
+          </>
+        ) : (
+          <Button
+            onClick={onUpload}
+            className="rounded-full h-10 px-5 text-xs font-semibold cursor-pointer"
+          >
+            <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
+            {t("gallery.uploadMedia", "Upload photos")}
+          </Button>
+        )}
         <Button
           variant="outline"
           onClick={onOpenFiles}

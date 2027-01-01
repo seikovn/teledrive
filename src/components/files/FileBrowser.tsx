@@ -41,6 +41,7 @@ import {
 import { useViewportLayout } from "@/hooks/useIsMobile";
 import { getPlatform } from "@/lib/platform";
 import { triggerPhotoPicker } from "@/lib/upload/fileSelector";
+import { startIosAutoBackup } from "@/lib/backup/iosAutoBackup";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import {
   buildBackupsFolderRoute,
@@ -2314,27 +2315,36 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
                   {getPlatform() === "ios" && (
-                    <DropdownMenuItem
-                      onSelect={(e) => { e.preventDefault(); triggerPhotoPicker(); }}
-                      className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
-                    >
-                      <Images weight="duotone" className="h-4 w-4 text-primary" />
-                      <span>{t("drive:newMenu.photoUpload", "Photos & Videos")}</span>
-                    </DropdownMenuItem>
+                    <>
+                      <DropdownMenuItem
+                        onSelect={(e) => { e.preventDefault(); void startIosAutoBackup(); }}
+                        className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                      >
+                        <UploadSimple weight="bold" className="h-4 w-4 text-primary" />
+                        <span>{t("drive:newMenu.uploadBackup", "Upload — back up photos & videos")}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onSelect={(e) => { e.preventDefault(); triggerPhotoPicker(); }}
+                        className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                      >
+                        <Images weight="duotone" className="h-4 w-4 text-primary" />
+                        <span>{t("drive:newMenu.manualPhotoUpload", "Manual: photos & videos")}</span>
+                      </DropdownMenuItem>
+                    </>
                   )}
                   <DropdownMenuItem
                     onSelect={(e) => { e.preventDefault(); triggerUpload(); }}
                     className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
                   >
                     <UploadSimple weight="duotone" className="h-4 w-4 text-primary" />
-                    <span>{t("drive:newMenu.fileUpload", "File upload")}</span>
+                    <span>{getPlatform() === "ios" ? t("drive:newMenu.manualFileUpload", "Manual: file upload") : t("drive:newMenu.fileUpload", "File upload")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={(e) => { e.preventDefault(); triggerFolderUpload(); }}
                     className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
                   >
                     <FolderSimple weight="duotone" className="h-4 w-4 text-muted-foreground" />
-                    <span>{t("drive:newMenu.folderUpload", "Folder upload")}</span>
+                    <span>{getPlatform() === "ios" ? t("drive:newMenu.manualFolderUpload", "Manual: folder upload") : t("drive:newMenu.folderUpload", "Folder upload")}</span>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
