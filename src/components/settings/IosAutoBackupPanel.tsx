@@ -6,6 +6,7 @@ import {
   fetchPostableChannels, smartCleanup, BackupProgress,
   subscribeBackupProgress, pauseIosAutoBackup, resumeIosAutoBackup,
   photoAuthStatus, openIosAppSettings, PhotoAuthStatus, connectionType, startIosAutoBackup,
+  getUploadedIds, resetBackupCheckpoint,
 } from "@/lib/backup/iosAutoBackup";
 
 /** Global progress/permission banner — visible anywhere in the app. */
@@ -53,9 +54,12 @@ export default function IosAutoBackupPanel() {
   const [oled, setOled] = useState(false);
   const [auth, setAuth] = useState<PhotoAuthStatus | null>(null);
   const [progress, setProgress] = useState<BackupProgress | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [checkpointCount, setCheckpointCount] = useState(() => getUploadedIds().length);
   useEffect(() => { fetchPostableChannels().then(setChannels).catch(() => {}); }, []);
   useEffect(() => { photoAuthStatus(false).then(setAuth); }, []);
   useEffect(() => subscribeBackupProgress(setProgress), []);
+  useEffect(() => { setCheckpointCount(getUploadedIds().length); }, [progress]);
   const update = (patch: Partial<IosAutoBackupSettings>) => {
     const next = { ...s, ...patch }; setS(next); saveIosSettings(next);
   };
@@ -112,6 +116,9 @@ export default function IosAutoBackupPanel() {
           · chờ Wi-Fi={String(!!progress?.waitingWifi)} (kết nối={connectionType()})
           · Telegram={progress?.telegramStatus || (progress?.telegramConnected == null ? "chưa kiểm tra" : String(progress.telegramConnected))}
           · quét={progress?.scanStatus || "chưa quét"}/{progress?.scanTotal ?? 0} · đã bắt đầu={String(!!s.userStarted)}</p>
+        <p>File cuối đã xác nhận trên Telegram: {progress?.lastMessageId
+          ? `${progress.lastUploadedFile} → ${progress.lastDestination} · message #${progress.lastMessageId}`
+          : "chưa có file nào được Telegram xác nhận trong phiên này"}</p>
         <p>Viewport: {viewportDiagnostics()}</p>
         {progress?.lastError && <p className="text-destructive">Lỗi gần nhất: {progress.lastError}</p>}
         {progress?.lastAttemptAt ? <p>Lần thử gần nhất: {new Date(progress.lastAttemptAt).toLocaleTimeString()}</p> : null}
@@ -131,6 +138,29 @@ export default function IosAutoBackupPanel() {
           <Button size="sm" variant="destructive" onClick={async () => {
             if (await smartCleanup()) setS(loadIosSettings());
           }}>Xóa {s.pendingDeleteIds.length} ảnh đã backup</Button>)}
+        <Button size="sm" variant="outline" disabled={!!progress?.running}
+          onClick={() => setConfirmReset(true)}>
+          Đặt lại checkpoint sao lưu{checkpointCount ? ` (${checkpointCount} file)` : ""}</Button>
       </div>
+      {progress?.running && <p className="text-xs text-muted-foreground">
+        Muốn đặt lại checkpoint: tạm dừng sao lưu trước.</p>}
+      {confirmReset && (
+        <div className="text-sm space-y-2 rounded-xl border border-destructive/50 p-3">
+          <p>⚠️ Đặt lại checkpoint sẽ quên {checkpointCount} file đã đánh dấu
+            “đã sao lưu” trên máy này. Lần sao lưu sau app quét lại toàn bộ
+            thư viện từ đầu.</p>
+          <p>Nếu các file đó thật ra đã lên Saved Messages rồi, quét lại sẽ
+            tải lên lần nữa và tạo file trùng trên Telegram.</p>
+          <p>Chỉ xóa checkpoint trên máy — không xóa ảnh trong iPhone,
+            không xóa file nào trên Telegram, cài đặt giữ nguyên.</p>
+          <div className="flex gap-2 flex-wrap">
+            <Button size="sm" variant="destructive" onClick={() => {
+              resetBackupCheckpoint();
+              setCheckpointCount(0); setS(loadIosSettings()); setConfirmReset(false);
+            }}>Đặt lại checkpoint</Button>
+            <Button size="sm" variant="outline" onClick={() => setConfirmReset(false)}>
+              Hủy</Button>
+          </div>
+        </div>)}
     </div>);
 }

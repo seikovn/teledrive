@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { buildCaption, markUploaded, getUploadedIds, loadIosSettings, saveIosSettings, defaultIosSettings, setIosAutoBackupEnabled } from "../iosAutoBackup";
+import { buildCaption, markUploaded, getUploadedIds, loadIosSettings, saveIosSettings, defaultIosSettings, setIosAutoBackupEnabled, resetBackupCheckpoint } from "../iosAutoBackup";
 
 describe("iosAutoBackup checkpoint", () => {
   beforeEach(() => { const m = new Map<string,string>();
     (globalThis as any).localStorage = { getItem:(k:string)=>m.get(k)??null,
-      setItem:(k:string,v:string)=>{m.set(k,v)}, clear:()=>m.clear() }; });
+      setItem:(k:string,v:string)=>{m.set(k,v)}, removeItem:(k:string)=>{m.delete(k)},
+      clear:()=>m.clear() }; });
   it("caption has hashtag", () => {
     expect(buildCaption("IMG_1.HEIC", new Date(2026, 0, 5).getTime(), true))
       .toContain("#2026_01 #iPhone #Backup");
@@ -14,6 +15,19 @@ describe("iosAutoBackup checkpoint", () => {
     markUploaded("id1"); markUploaded("id1"); markUploaded("id2");
     expect(getUploadedIds()).toEqual(["id1", "id2"]);
     expect(loadIosSettings().pendingDeleteIds).toEqual(["id1", "id2"]);
+  });
+  it("reset clears checkpoint only, settings preserved", () => {
+    saveIosSettings({ ...defaultIosSettings, userStarted: true, wifiOnly: false,
+      targetChannelTitle: "Saved Messages" });
+    markUploaded("id1"); markUploaded("id2");
+    expect(resetBackupCheckpoint()).toBe(2);
+    expect(getUploadedIds()).toEqual([]);
+    const s = loadIosSettings();
+    expect(s.pendingDeleteIds).toEqual([]); // derived list must not outlive checkpoint
+    expect(s.userStarted).toBe(true);
+    expect(s.wifiOnly).toBe(false);
+    expect(s.enabled).toBe(true);
+    expect(resetBackupCheckpoint()).toBe(0); // idempotent
   });
 });
 
@@ -100,19 +114,20 @@ describe("upload-first flow (tap -> permission -> progress)", () => {
   });
 });
 
-import { resolveBackupSender, ClientUnavailableError, mimeFromName } from "../iosAutoBackup";
+import { resolveBackupSender, ClientUnavailableError, mimeFromName, confirmNativeUpload } from "../iosAutoBackup";
 describe("resolveBackupSender (pure-Rust session, build17 root cause)", () => {
   it("rust mode uploads via native session to Saved Messages sentinel", async () => {
     const calls: any[] = [];
     const sender = await resolveBackupSender({ ...defaultIosSettings }, {
       mode: "rust", waitMs: 10,
       getNativeContext: async () => ({ apiId: 1, sessionString: "s", proxySettings: {} }),
-      uploadNative: async (_creds: any, req: any) => { calls.push(req); },
+      uploadNative: async (_creds: any, req: any) => { calls.push(req); return { segments: [{ messageId: 4242, size: 1, index: 0 }] }; },
     });
-    await sender.send({ localIdentifier: "a1", filePath: "/tmp/x.HEIC", fileName: "x.HEIC" }, "cap");
+    const conf = await sender.send({ localIdentifier: "a1", filePath: "/tmp/x.HEIC", fileName: "x.HEIC" }, "cap");
     expect(calls[0].channel).toEqual({ channelId: 0, accessHash: 0 });
     expect(calls[0].filePath).toBe("/tmp/x.HEIC");
     expect(calls[0].mimeType).toBe("image/heic");
+    expect(conf).toEqual({ messageId: 4242, destination: "Saved Messages" });
   });
   it("rust mode without session throws before scan (login-needed)", async () => {
     await expect(resolveBackupSender({ ...defaultIosSettings }, {
@@ -126,4 +141,25 @@ describe("resolveBackupSender (pure-Rust session, build17 root cause)", () => {
     })).rejects.toBeInstanceOf(ClientUnavailableError);
   });
   it("mimeFromName", () => { expect(mimeFromName("a.MOV")).toBe("video/quicktime"); });
+});
+
+describe("confirmNativeUpload (no fake progress)", () => {
+  it("accepts confirmed message id", () => {
+    expect(confirmNativeUpload({ segments: [{ messageId: 7 }] }, "Saved Messages"))
+      .toEqual({ messageId: 7, destination: "Saved Messages" });
+  });
+  it("rejects empty segments / missing id so checkpoint is not marked", () => {
+    expect(() => confirmNativeUpload({ segments: [] }, "Saved Messages")).toThrow(/chưa được Telegram xác nhận/);
+    expect(() => confirmNativeUpload({ segments: [{ messageId: 0 }] }, "Saved Messages")).toThrow();
+    expect(() => confirmNativeUpload(null, "Saved Messages")).toThrow();
+  });
+  it("sender throws when native upload returns no confirmation", async () => {
+    const sender = await resolveBackupSender({ ...defaultIosSettings }, {
+      mode: "rust", waitMs: 10,
+      getNativeContext: async () => ({ apiId: 1, sessionString: "s", proxySettings: {} }),
+      uploadNative: async () => ({ segments: [] }),
+    });
+    await expect(sender.send({ localIdentifier: "a", filePath: "/tmp/x.jpg", fileName: "x.jpg" }, "c"))
+      .rejects.toThrow(/chưa được Telegram xác nhận/);
+  });
 });

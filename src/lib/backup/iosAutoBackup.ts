@@ -60,6 +60,23 @@ export function backupGate(s: IosAutoBackupSettings, uploadedCount: number,
 export function getUploadedIds(): string[] {
   try { return JSON.parse(store()?.getItem(UKEY) || "[]"); } catch { return []; }
 }
+/** Forget which assets were marked backed up, so the next run rescans
+ *  the whole library. Clears ONLY the checkpoint (uploaded ids + the
+ *  pending-delete list derived from it, which must not outlive it or
+ *  Smart Cleanup could delete photos that were never confirmed on
+ *  Telegram). Settings, photos and Telegram files are untouched.
+ *  If files really did land in Saved Messages, rescanning re-uploads
+ *  them and creates duplicates — the UI must warn before calling. */
+export function resetBackupCheckpoint(): number {
+  const cleared = getUploadedIds().length;
+  store()?.removeItem(UKEY);
+  const s = loadIosSettings();
+  if (s.pendingDeleteIds.length) { s.pendingDeleteIds = []; saveIosSettings(s); }
+  emit({ current: 0, total: 0, done: false, failed: 0, currentFile: "",
+    lastUploadedFile: "", lastMessageId: 0, lastDestination: "",
+    scanStatus: "", scanTotal: 0, lastError: "" });
+  return cleared;
+}
 export function markUploaded(id: string) {
   const set = new Set(getUploadedIds()); set.add(id);
   store()?.setItem(UKEY, JSON.stringify([...set]));
@@ -118,11 +135,15 @@ export interface BackupProgress {
   lastError: string; lastAttemptAt: number; enabled: boolean;
   telegramConnected: boolean | null; telegramStatus: string;
   scanStatus: string; scanTotal: number; needsStart: boolean;
+  // Last CONFIRMED upload (Telegram returned a message id). If progress
+  // moves but this stays empty, uploads are not landing — see runLoop.
+  lastUploadedFile: string; lastMessageId: number; lastDestination: string;
 }
 const idle: BackupProgress = { running: false, paused: false, current: 0, total: 0,
   currentFile: "", failed: 0, auth: null, waitingWifi: false, done: false,
   lastError: "", lastAttemptAt: 0, enabled: true,
-  telegramConnected: null, telegramStatus: "", scanStatus: "", scanTotal: 0, needsStart: false };
+  telegramConnected: null, telegramStatus: "", scanStatus: "", scanTotal: 0, needsStart: false,
+  lastUploadedFile: "", lastMessageId: 0, lastDestination: "" };
 let progress: BackupProgress = { ...idle };
 const listeners = new Set<(p: BackupProgress) => void>();
 function emit(patch: Partial<BackupProgress>) {
@@ -248,8 +269,20 @@ export function mimeFromName(name: string): string {
     m4v: "video/x-m4v" } as Record<string, string>)[ext] ?? "application/octet-stream";
 }
 export class ClientUnavailableError extends Error {}
-type BackupSender = { label: string;
-  send: (it: any, caption: string) => Promise<void> };
+export interface ConfirmedUpload { messageId: number; destination: string }
+type BackupSender = { label: string; destination: string;
+  send: (it: any, caption: string) => Promise<ConfirmedUpload> };
+/** A backup counts ONLY when Telegram confirms with a message id.
+ *  Anything else (empty segments, id 0/missing) is an error: the asset
+ *  must not be checkpointed, or it would be skipped forever while the
+ *  progress counter claims it was backed up. */
+export function confirmNativeUpload(res: any, destination: string): ConfirmedUpload {
+  const segs = Array.isArray(res?.segments) ? res.segments : [];
+  const ids = segs.map((s: any) => Number(s?.messageId ?? s?.message_id ?? 0));
+  if (!segs.length || ids.some((id: number) => !Number.isFinite(id) || id <= 0))
+    throw new Error(`upload chưa được Telegram xác nhận (segments=${segs.length}, messageIds=${ids.join(",") || "none"}) — không đánh dấu đã sao lưu`);
+  return { messageId: ids[ids.length - 1], destination };
+}
 /** Resolve the SAME Telegram session the app itself uses. Pure-Rust boot
  *  (default on iOS) never initializes GramJS — restoreSession only sets
  *  native credentials — so getClient() always throws there and manual
@@ -269,13 +302,15 @@ export async function resolveBackupSender(s: IosAutoBackupSettings,
       ? await (deps.resolveRef ?? resolveNativeChannelRef)(creds, s.targetChannelId)
       : { channelId: 0, accessHash: 0 }; // 0 = Saved Messages (InputPeerSelf)
     const upload = deps.uploadNative ?? uploadFileNative;
-    return { label: "native Rust session (same as manual upload)",
-      send: async (it, caption) => { await upload(creds, {
+    const destination = channel.channelId === 0 ? "Saved Messages"
+      : (s.targetChannelTitle || `channel ${channel.channelId}`);
+    return { label: "native Rust session (same as manual upload)", destination,
+      send: async (it, caption) => confirmNativeUpload(await upload(creds, {
         transferId: `ios-backup-${it.localIdentifier}`,
         channel, folderPath: "/", filePath: it.filePath,
         fileName: it.fileName, mimeType: mimeFromName(it.fileName),
         caption, isPremium: Boolean(useAuthStore.getState().isPremium),
-        concurrency: 2, maxFloodWaitSeconds: 300 }); } };
+        concurrency: 2, maxFloodWaitSeconds: 300 }), destination) };
   }
   let client: any;
   try { client = await waitForClient(deps.getClient ?? getClient, deps.waitMs ?? 15000); }
@@ -285,10 +320,16 @@ export async function resolveBackupSender(s: IosAutoBackupSettings,
   let peer: any = "me";
   if (s.targetType === "channel" && s.targetChannelId)
     peer = await client.getEntity(s.targetChannelId);
-  return { label: `GramJS ${status}`, send: async (it, caption) => {
+  const destination = peer === "me" ? "Saved Messages"
+    : (s.targetChannelTitle || "channel");
+  return { label: `GramJS ${status}`, destination, send: async (it, caption) => {
     const bytes = await readTempFileBytes(it.filePath);
-    await client.sendFile(peer, { file: new File([bytes], it.fileName),
-      forceDocument: true, workers: 2, caption }); } };
+    const msg: any = await client.sendFile(peer, { file: new File([bytes], it.fileName),
+      forceDocument: true, workers: 2, caption });
+    const id = Number(msg?.id ?? 0);
+    if (!Number.isFinite(id) || id <= 0)
+      throw new Error("upload chưa được Telegram xác nhận (không có message id) — không đánh dấu đã sao lưu");
+    return { messageId: id, destination }; } };
 }
 
 async function runLoop(): Promise<number> {
@@ -338,11 +379,12 @@ async function runLoop(): Promise<number> {
       let progressed = false;
       for (const it of items) {
         if (pauseRequested) break;
-        emit({ current: doneCount + 1, total: grandTotal, currentFile: it.fileName });
+        emit({ current: doneCount, total: grandTotal, currentFile: it.fileName });
         try {
+          let confirmed: ConfirmedUpload;
           for (;;) {
             try {
-              await sender.send(it,
+              confirmed = await sender.send(it,
                 buildCaption(it.fileName, it.creationDate, s.autoHashtag));
               break;
             } catch (err) {
@@ -352,9 +394,12 @@ async function runLoop(): Promise<number> {
               await sleep(wait * 1000);
             }
           }
+          // Checkpoint ONLY after Telegram confirmed a message id.
           markUploaded(it.localIdentifier); doneCount++; progressed = true;
-          emit({ telegramConnected: true,
-            telegramStatus: `upload OK via ${sender.label}` });
+          emit({ telegramConnected: true, current: doneCount,
+            lastUploadedFile: it.fileName, lastMessageId: confirmed.messageId,
+            lastDestination: confirmed.destination,
+            telegramStatus: `upload OK via ${sender.label} → ${confirmed.destination} msg#${confirmed.messageId}` });
         } catch (e: any) { failed++;
           emit({ failed, lastError: `${it.fileName}: ${e?.message ?? e}` });
           if (e instanceof ClientUnavailableError ||

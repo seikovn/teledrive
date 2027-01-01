@@ -295,6 +295,12 @@ fn extract_sent_message_id(updates: &tl::enums::Updates, expected_random_id: i64
         tl::enums::Updates::UpdateShortSentMessage(s) => return Some(s.id),
         tl::enums::Updates::UpdateShort(s) => {
             return match &s.update {
+                // Saved Messages / private chats arrive as NewMessage,
+                // channels as NewChannelMessage — accept both.
+                tl::enums::Update::NewMessage(m) => match &m.message {
+                    tl::enums::Message::Message(msg) => Some(msg.id),
+                    _ => None,
+                },
                 tl::enums::Update::NewChannelMessage(m) => match &m.message {
                     tl::enums::Message::Message(msg) => Some(msg.id),
                     _ => None,
@@ -316,6 +322,11 @@ fn extract_sent_message_id(updates: &tl::enums::Updates, expected_random_id: i64
         }
     }
     for upd in list {
+        if let tl::enums::Update::NewMessage(m) = upd {
+            if let tl::enums::Message::Message(msg) = &m.message {
+                return Some(msg.id);
+            }
+        }
         if let tl::enums::Update::NewChannelMessage(m) = upd {
             if let tl::enums::Message::Message(msg) = &m.message {
                 return Some(msg.id);
