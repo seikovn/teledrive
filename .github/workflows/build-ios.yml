@@ -93,6 +93,10 @@ jobs:
           npm run tauri ios init -- --ci --skip-targets-install
           # Force Xcode project to adhere to projectFormat: xcode14_0 (objectVersion 56)
           xcodegen generate --spec src-tauri/gen/apple/project.yml
+          PLIST=$(find src-tauri/gen/apple -name "Info.plist" | head -n 1)
+          echo "Info.plist: $PLIST"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'TeleDrive cần truy cập thư viện ảnh để bạn chọn ảnh tải lên.'" "$PLIST" || /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription 'TeleDrive cần truy cập thư viện ảnh để bạn chọn ảnh tải lên.'" "$PLIST"
+          grep -A1 NSPhotoLibraryUsageDescription "$PLIST"
           grep "objectVersion" src-tauri/gen/apple/teledrive.xcodeproj/project.pbxproj
 
       - name: Pre-build static libsodium for iOS arm64 (Intel cross-compile fix)
