@@ -34,6 +34,7 @@ import { FOLDER_CARD_BASE_CLASS, FolderCardContent } from "@/components/files/Fo
 import { formatFileSize } from "@/lib/files/formatSize";
 import { formatShortDate } from "@/lib/files/formatDate";
 import { SegmentedStorageBar } from "@/components/layout/SegmentedStorageBar";
+import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
 import { useFileStore } from "@/stores/fileStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useBackupProgressStore } from "@/stores/backupProgressStore";
@@ -248,7 +249,8 @@ export default function HomePage() {
   const greetingName = displayName?.trim().split(/\s+/)[0];
 
   return (
-    <div className="px-4 pt-4 pb-6 sm:px-6 sm:py-6 space-y-5 sm:space-y-6 select-none">
+    <div className="px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-5 sm:space-y-6 select-none">
+      <MobileUploadFab />
       {/* Header row — shared horizontal datum & hairline across every Drive view */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border/70">
         <div className="min-w-0">

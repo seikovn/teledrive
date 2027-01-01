@@ -21,6 +21,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -448,7 +449,8 @@ export default function GalleryPage() {
   const tileRadiusClass = COLUMN_TILE_RADIUS[columns];
 
   return (
-    <div className="px-4 pt-4 pb-6 sm:px-6 sm:py-6 space-y-5 select-none">
+    <div className="px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-5 select-none">
+      <MobileUploadFab variant="gallery" />
       {/* Unified Toolbar Header: Title left, inline underline switcher + density toggle right */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/70">
         <div className="flex items-center gap-2.5 min-w-0 pb-1 sm:pb-3">

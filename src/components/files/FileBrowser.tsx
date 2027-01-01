@@ -96,6 +96,7 @@ import {
 import { downloadSelectionAsZip } from "@/lib/telegram/zipDownloader";
 import { useFileBrowserDragAndDrop } from "@/hooks/useFileBrowserDragAndDrop";
 import { EmptyState } from "./EmptyState";
+import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
 import { TrashTreeView } from "./TrashTreeView";
 import { filterTrashItems } from "@/lib/files/trashTree";
 import { collapseDuplicateFolders, dedupeByContentKey, dedupeByMessageId, folderIdForPath } from "@/lib/storage/metadataStore";
@@ -1874,7 +1875,10 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
   };
 
   return (
-    <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-6 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
+    <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
+      {mode === "drive" && (
+        <MobileUploadFab onNewFolder={() => setCreateDialogOpen(true)} />
+      )}
       {/* File Browser Header Toolbar — shared horizontal datum & hairline across all Drive views */}
       {(!isMobile || breadcrumbs.length > 0) && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between pb-2.5 sm:pb-3 border-b border-border/70 shrink-0">

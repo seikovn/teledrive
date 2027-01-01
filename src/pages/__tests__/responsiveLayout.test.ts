@@ -128,9 +128,12 @@ describe("Responsive UI & Display-Size Invariants", () => {
     const sonnerSrc = fs.readFileSync(path.join(ROOT_DIR, "src/components/ui/sonner.tsx"), "utf8");
 
     expect(fileBrowserSrc).toContain("hidden md:flex items-center gap-1.5");
-    expect(fileBrowserSrc).toContain("px-4 pt-4 pb-6 sm:px-6 sm:py-6");
-    expect(homePageSrc).toContain("px-4 pt-4 pb-6 sm:px-6 sm:py-6");
-    expect(galleryPageSrc).toContain("px-4 pt-4 pb-6 sm:px-6 sm:py-6");
+    expect(fileBrowserSrc).toContain("px-4 pt-4 pb-24 sm:px-6 sm:py-6");
+    expect(fileBrowserSrc).toContain("<MobileUploadFab");
+    expect(homePageSrc).toContain("px-4 pt-4 pb-24 sm:px-6 sm:py-6");
+    expect(homePageSrc).toContain("<MobileUploadFab");
+    expect(galleryPageSrc).toContain("px-4 pt-4 pb-24 sm:px-6 sm:py-6");
+    expect(galleryPageSrc).toContain('<MobileUploadFab variant="gallery" />');
     expect(homePageSrc).not.toContain("max-w-6xl mx-auto");
     expect(galleryPageSrc).not.toContain("max-w-6xl mx-auto");
     expect(fileBrowserSrc).not.toContain("bg-black/45");
