@@ -11,6 +11,8 @@ import {
   FolderPlus,
   FolderSimplePlus,
   HardDrives,
+  Image as ImageIcon,
+  VideoCamera,
   PaperPlaneTilt,
   PushPin,
   ShieldWarning,
@@ -28,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FileCardFooter, FilePreviewWell } from "@/components/files/FilePreviewWell";
+import { FileCardFooter, FilePreviewWell, VideoCornerBadge } from "@/components/files/FilePreviewWell";
 import { FOLDER_CARD_BASE_CLASS, FolderCardContent } from "@/components/files/FolderCard";
 import { formatFileSize } from "@/lib/files/formatSize";
 import { formatShortDate } from "@/lib/files/formatDate";
@@ -38,6 +40,7 @@ import { useFileStore } from "@/stores/fileStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useBackupProgressStore } from "@/stores/backupProgressStore";
 import { useLicenseStore } from "@/stores/licenseStore";
+import { useUIStore } from "@/stores/uiStore";
 import { useFileThumbnails } from "@/hooks/useFileThumbnails";
 import { useFileActions } from "@/hooks/useFileActions";
 import {
@@ -45,6 +48,7 @@ import {
   computeStorageBreakdown,
   getFullFolderPath,
   isFolderFile,
+  isGalleryPhoto,
   isGalleryVideo,
 } from "@/lib/files/storageBreakdown";
 import { isBackupItem } from "@/lib/backup/visibility";
@@ -83,6 +87,23 @@ export default function HomePage() {
 
   const breakdown = useMemo(() => computeStorageBreakdown(files), [files]);
   const folderCounts = useMemo(() => computeFolderItemCounts(files), [files]);
+  // Recent photos incl. iPhone Backup items: the newest media the user
+  // actually cares about, regardless of which folder it landed in.
+  const recentPhotos = useMemo(
+    () =>
+      files
+        .filter(
+          (f) =>
+            !f.trashed &&
+            !f.archived &&
+            !isFolderFile(f) &&
+            (isGalleryPhoto(f) || isGalleryVideo(f))
+        )
+        .sort((a, b) => (b.uploadedAt || 0) - (a.uploadedAt || 0))
+        .slice(0, 12),
+    [files]
+  );
+  const photoThumbs = useFileThumbnails(recentPhotos);
 
   const {
     recentFiles,
@@ -233,7 +254,14 @@ export default function HomePage() {
     navigate(`/drive/folder/${encoded}`);
   };
 
+  const setFilterType = useUIStore((s) => s.setFilterType);
+  const openFilesFiltered = (filter: string) => {
+    setFilterType(filter);
+    navigate("/drive/my-drive");
+  };
   const quickChips = [
+    { label: t("browser.filters.images", "Images"), icon: ImageIcon, path: "filter:Images", count: null, onClick: () => openFilesFiltered("Images") },
+    { label: t("browser.filters.videos", "Videos"), icon: VideoCamera, path: "filter:Videos", count: null, onClick: () => openFilesFiltered("Videos") },
     // My Drive (= Files tab) and Gallery already live in the tab bar;
     // repeating them as chips made Home/Files/My Drive feel duplicated.
     { label: t("nav.starred", "Starred"), icon: Star, path: "/drive/starred", count: starredCount },
@@ -285,9 +313,9 @@ export default function HomePage() {
       </div>
 
       {/* Desktop 2-column asymmetric Bento workspace (stacks naturally on mobile) */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_348px] gap-6 items-start">
+      <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_348px] gap-5 lg:gap-6 items-stretch lg:items-start">
         {/* Primary Work Plane */}
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-6 order-2 lg:order-1">
           {/* Quick access filter strip */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible pb-0.5">
             {quickChips.map((chip) => {
@@ -296,8 +324,8 @@ export default function HomePage() {
                 <button
                   key={chip.path}
                   type="button"
-                  onClick={() => navigate(chip.path)}
-                  className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full bg-muted/80 hover:bg-accent/55 border border-border/70 text-[13px] font-medium text-foreground transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => ("onClick" in chip && chip.onClick ? chip.onClick() : navigate(chip.path))}
+                  className="inline-flex items-center gap-2 h-11 sm:h-9 px-3.5 rounded-full bg-muted/80 hover:bg-accent/55 border border-border/70 text-[13px] font-medium text-foreground transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Icon weight="duotone" className="h-4 w-4 text-muted-foreground" />
                   <span>{chip.label}</span>
@@ -311,6 +339,44 @@ export default function HomePage() {
             })}
           </div>
 
+          {recentPhotos.length > 0 && (
+            <section aria-labelledby="home-photos-heading" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 id="home-photos-heading" className="text-sm font-semibold text-foreground">
+                  {t("home.photos.title", "Recent photos")}
+                </h2>
+                <button type="button" onClick={() => navigate("/drive/gallery")}
+                  className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-xs font-medium text-primary hover:underline cursor-pointer">
+                  <span>{t("home.seeAll", "See all")}</span>
+                  <CaretRight weight="bold" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto no-scrollbar snap-x pb-1 -mx-1 px-1">
+                {recentPhotos.map((file) => {
+                  const thumb = photoThumbs.getThumbSrc(file);
+                  const ext = file.name.split(".").pop()?.toUpperCase() ?? "";
+                  return (
+                    <button key={file.id} type="button" onClick={() => openPreview(file)}
+                      aria-label={file.name}
+                      className="relative h-24 w-24 shrink-0 snap-start overflow-hidden rounded-xl border border-border/70 bg-muted/70 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      {thumb ? (
+                        <img src={thumb} alt="" loading="lazy" decoding="async"
+                          className="h-full w-full object-cover"
+                          onError={() => photoThumbs.handleThumbError(file, thumb)} />
+                      ) : (
+                        <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
+                          <ImageIcon weight="duotone" className="h-6 w-6" />
+                          <span className="text-[11px] font-semibold">{ext}</span>
+                        </span>
+                      )}
+                      {isGalleryVideo(file) && <VideoCornerBadge className="absolute bottom-1.5 left-1.5" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           {/* Recent Activity Shelf — Unified rounded media/doc cards with top-right 3-dot menu */}
           <section aria-labelledby="home-recent-heading" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -323,7 +389,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => navigate("/drive/recent")}
-                className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-xs font-medium text-primary hover:underline cursor-pointer"
               >
                 <span>{t("home.seeAll", "See all")}</span>
                 <CaretRight weight="bold" className="h-3.5 w-3.5" />
@@ -435,7 +501,7 @@ export default function HomePage() {
                 <button
                   type="button"
                   onClick={() => navigate("/drive/my-drive")}
-                  className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-xs font-medium text-primary hover:underline cursor-pointer"
                 >
                   <span>{t("home.seeAll", "See all")}</span>
                   <CaretRight weight="bold" className="h-3.5 w-3.5" />
@@ -473,7 +539,7 @@ export default function HomePage() {
         </div>
 
         {/* Right Vault Rail — Private Channel Health & Storage Composition */}
-        <aside className="space-y-4">
+        <aside className="space-y-4 order-1 lg:order-2">
           <section
             aria-label={t("home.backup.sectionLabel", "Backup status")}
             className={cn(
@@ -583,7 +649,7 @@ export default function HomePage() {
 
           <section
             aria-labelledby="home-storage-heading"
-            className="p-4 sm:p-5 rounded-2xl bg-card border border-border/80 space-y-4"
+            className="hidden lg:block p-4 sm:p-5 rounded-2xl bg-card border border-border/80 space-y-4"
           >
             <div className="flex items-baseline justify-between gap-2">
               <h2

@@ -361,3 +361,13 @@ High-contrast porcelain notification cards anchored bottom-right on desktop and 
 - **Don't** add competing accent colors alongside Drive Cobalt (`#0b57d0` / `#a8c7fa`) for primary CTAs, links, or active navigation states.
 - **Don't** pile drop shadows onto resting table rows, sidebar links, or nested settings cards; use tonal steps and `1px` hairlines instead.
 - **Don't** rely on placeholder text alone as an input label or on `title=` alone without an `aria-label`.
+
+## Mobile Home (2027-01-02, design-skill + Miso audit)
+
+- **One name per place:** the file root is **Files** everywhere (tab, sidebar, page title). No My Drive/Gallery chips on Home — they duplicate tab-bar destinations.
+- **Backup status first on phone:** Home's primary job on iPhone is "is my backup safe and running?" — the backup card sits above Recent on mobile and in the right rail on desktop. Storage composition is desktop-only on Home (Settings holds details).
+- **Recent photos** strip (newest images/videos incl. iPhone Backup) sits above Recent files; See all opens Gallery.
+- **Filter chips open Files pre-filtered** (Images/Videos set the Files filter), they are not separate destinations. Starred/Recent/Archived/Trash chips remain because they have no tab.
+- **Touch targets ≥44px on phone** for chips and See-all links; desktop may stay compact (36px).
+- **Honest placeholders:** HEIC without a thumbnail shows an image icon + "HEIC · Chạm để xem ảnh", never a fake document sheet. Real HEIC thumbnails are a later batch.
+- Tokens only: semantic variables, one cobalt accent, 4px spacing steps, existing radii. No new hex values on Home.

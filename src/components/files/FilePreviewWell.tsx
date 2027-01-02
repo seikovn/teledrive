@@ -1,4 +1,4 @@
-import { CheckCircle, Play, Star } from "@phosphor-icons/react";
+import { CheckCircle, Image as ImageIcon, Play, Star } from "@phosphor-icons/react";
 import { FileIcon } from "@/components/files/FileIcon";
 import { FileActionsMenu } from "@/components/files/FileActionsMenu";
 import { cn } from "@/lib/utils";
@@ -78,6 +78,14 @@ export function FilePreviewWell({
         />
       ) : isVideo ? (
         <VideoPlaceholderIcon />
+      ) : /\.(heic|heif)$/i.test(file.name) ? (
+        // Honest placeholder: no web thumbnail yet for HEIC — say so
+        // instead of dressing it as a document. Tap converts in preview.
+        <div className="flex flex-col items-center gap-1.5 text-muted-foreground pointer-events-none select-none px-2 text-center">
+          <ImageIcon weight="duotone" className="h-8 w-8" />
+          <span className="text-[11px] font-semibold leading-tight">HEIC</span>
+          <span className="text-[11px] leading-tight">Chạm để xem ảnh</span>
+        </div>
       ) : (
         <div className="w-16 h-20 bg-card rounded-md shadow-xs border border-border/80 p-2 flex flex-col items-center justify-between pointer-events-none select-none">
           <div className="w-full space-y-1 mt-0.5 opacity-40">
