@@ -327,7 +327,7 @@ export function scheduleUploadIndexSave(channelId: string, immediate = false): v
  * Prevents race conditions where concurrent uploads finish around the same millisecond
  * and overwrite each other's optimistic state array.
  */
-async function commitUploadedFileToStore(channelId: string, newFile: TeleFile): Promise<TeleFile[]> {
+export async function commitUploadedFileToStore(channelId: string, newFile: TeleFile): Promise<TeleFile[]> {
   return new Promise<TeleFile[]>((resolve, reject) => {
     uploadCommitChain = uploadCommitChain
       .catch(() => {})

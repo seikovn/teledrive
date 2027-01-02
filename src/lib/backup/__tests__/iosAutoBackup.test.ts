@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { buildCaption, markUploaded, getUploadedIds, loadIosSettings, saveIosSettings, defaultIosSettings, setIosAutoBackupEnabled, resetBackupCheckpoint } from "../iosAutoBackup";
+import { buildCaption, markUploaded, getUploadedIds, loadIosSettings, saveIosSettings, defaultIosSettings, setIosAutoBackupEnabled, resetBackupCheckpoint, insertBackedUpFileRealtime } from "../iosAutoBackup";
 
 describe("iosAutoBackup checkpoint", () => {
   beforeEach(() => { const m = new Map<string,string>();
@@ -226,5 +226,18 @@ describe("storage channel destination (default, visible in app)", () => {
   });
   it("storage caption marker first", () => {
     expect(storageBackupCaption("x.jpg", 0, true).startsWith("#td.")).toBe(true);
+  });
+});
+
+describe("realtime insert", () => {
+  it("confirmed file inserted into store immediately, /iPhone Backup", async () => {
+    const calls: any[] = [];
+    await insertBackedUpFileRealtime("-1005702966587",
+      { fileName: "2014-03-09 10.35.14.jpg", fileSize: 828000 }, 1234,
+      { commit: async (ch: string, f: any) => { calls.push([ch, f]); } });
+    expect(calls[0][0]).toBe("-1005702966587");
+    expect(calls[0][1]).toMatchObject({ id: "recovered_1234", messageId: 1234,
+      folderPath: "/iPhone Backup", size: 828000, mime: "image/jpeg",
+      name: "2014-03-09 10.35.14.jpg" });
   });
 });

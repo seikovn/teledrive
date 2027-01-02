@@ -318,8 +318,32 @@ export function mimeFromName(name: string): string {
 }
 export class ClientUnavailableError extends Error {}
 export interface ConfirmedUpload { messageId: number; destination: string }
-type BackupSender = { label: string; destination: string; captionFor?: (it: any, caption: string) => string;
+type BackupSender = { label: string; destination: string; storageChannelId?: string;
+  captionFor?: (it: any, caption: string) => string;
   send: (it: any, caption: string) => Promise<ConfirmedUpload> };
+
+/** Realtime visibility: a confirmed backup file must appear in
+ *  Files/Gallery/Home immediately, not after a restart orphan scan.
+ *  Backup uploads bypass uploadManager, so insert through the same
+ *  serialized store commit manual uploads use (dedupe by messageId,
+ *  reconstructs the /iPhone Backup folder, debounced index save).
+ *  Id matches the orphan-scan form so a later scan never duplicates. */
+export async function insertBackedUpFileRealtime(
+  channelId: string, it: any, messageId: number, deps: any = {},
+): Promise<void> {
+  const commit = deps.commit ?? (await import("../upload/uploadManager")).commitUploadedFileToStore;
+  await commit(channelId, {
+    id: `recovered_${messageId}`,
+    name: it.fileName,
+    size: Number(it.fileSize) || 0,
+    mime: mimeFromName(it.fileName),
+    folderPath: "/iPhone Backup",
+    messageId,
+    channelId,
+    uploadedAt: Date.now(),
+    starred: false, trashed: false, archived: false,
+  });
+}
 /** A backup counts ONLY when Telegram confirms with a message id.
  *  Anything else (empty segments, id 0/missing) is an error: the asset
  *  must not be checkpointed, or it would be skipped forever while the
@@ -359,6 +383,7 @@ export async function resolveBackupSender(s: IosAutoBackupSettings,
     const upload = deps.uploadNative ?? uploadFileNative;
     const destination = channel.channelId === 0 ? "Saved Messages" : destinationTitle(s);
     return { label: "native Rust session (same as manual upload)", destination,
+      storageChannelId: s.targetType === "storage" ? targetId : undefined,
       captionFor: s.targetType === "storage"
         ? (it) => storageBackupCaption(it.fileName, it.creationDate, s.autoHashtag) : undefined,
       send: async (it, caption) => confirmNativeUpload(await upload(creds, {
@@ -384,6 +409,7 @@ export async function resolveBackupSender(s: IosAutoBackupSettings,
   if (targetId) peer = await client.getEntity(targetId);
   const destination = peer === "me" ? "Saved Messages" : destinationTitle(s);
   return { label: `GramJS ${status}`, destination,
+    storageChannelId: s.targetType === "storage" ? targetId : undefined,
     captionFor: s.targetType === "storage"
       ? (it) => storageBackupCaption(it.fileName, it.creationDate, s.autoHashtag) : undefined,
     send: async (it, caption) => {
@@ -461,6 +487,13 @@ async function runLoop(): Promise<number> {
           }
           // Checkpoint ONLY after Telegram confirmed a message id.
           markUploaded(it.localIdentifier); doneCount++; progressed = true;
+          // Realtime: show the file in Files/Gallery/Home right now.
+          if (sender.storageChannelId) {
+            await insertBackedUpFileRealtime(
+              sender.storageChannelId, it, confirmed.messageId,
+            ).catch((e: any) => emit({ lastError:
+              `đã lên Telegram nhưng chưa hiện trong app: ${e?.message ?? e}` }));
+          }
           emit({ telegramConnected: true, current: doneCount,
             lastUploadedFile: it.fileName, lastMessageId: confirmed.messageId,
             lastDestination: confirmed.destination,
