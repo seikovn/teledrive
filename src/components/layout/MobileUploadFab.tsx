@@ -16,8 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { getPlatform } from "@/lib/platform";
 import { triggerPhotoPicker } from "@/lib/upload/fileSelector";
-import { startIosAutoBackup, subscribeBackupProgress, BackupProgress } from "@/lib/backup/iosAutoBackup";
-import { useEffect, useState } from "react";
+import { startIosAutoBackup } from "@/lib/backup/iosAutoBackup";
 
 export interface MobileUploadFabProps {
   /** "drive" = file/photos/folder (+ optional new folder); "gallery" = photos only. */
@@ -42,11 +41,6 @@ const itemClass =
 export function MobileUploadFab({ variant = "drive", onNewFolder }: MobileUploadFabProps) {
   const { t } = useTranslation("drive");
   const isIos = getPlatform() === "ios";
-  const [backup, setBackup] = useState<BackupProgress | null>(null);
-  useEffect(() => subscribeBackupProgress(setBackup), []);
-  // Hide FAB while backup banner occupies same bottom area (no peeking overlap)
-  const bannerVisible = isIos && !!backup && (backup.running || backup.paused || backup.needsStart || backup.waitingWifi || backup.auth === "denied" || backup.auth === "restricted");
-  if (bannerVisible) return null;
   const triggerUpload = () =>
     window.dispatchEvent(new CustomEvent("teledrive-trigger-upload"));
   const triggerFolderUpload = () =>

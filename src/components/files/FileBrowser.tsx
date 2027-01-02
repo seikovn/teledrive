@@ -98,6 +98,7 @@ import { downloadSelectionAsZip } from "@/lib/telegram/zipDownloader";
 import { useFileBrowserDragAndDrop } from "@/hooks/useFileBrowserDragAndDrop";
 import { EmptyState } from "./EmptyState";
 import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
+import { IosBackupHeaderProgress } from "@/components/settings/IosAutoBackupPanel";
 import { TrashTreeView } from "./TrashTreeView";
 import { filterTrashItems } from "@/lib/files/trashTree";
 import { collapseDuplicateFolders, dedupeByContentKey, dedupeByMessageId, folderIdForPath } from "@/lib/storage/metadataStore";
@@ -1877,6 +1878,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
 
   return (
     <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
+      {mode === "drive" && <IosBackupHeaderProgress />}
       {mode === "drive" && (
         <MobileUploadFab onNewFolder={() => setCreateDialogOpen(true)} />
       )}

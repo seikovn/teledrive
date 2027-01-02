@@ -148,3 +148,59 @@ Nguyen nghiệm thu trên iPhone mới tính là xong.
 3. Files mặc định lưới hay danh sách?
 4. Storage bỏ khỏi Home điện thoại (đề xuất) có ổn không?
 5. Thumbnail HEIC làm đợt 4 hay ưu tiên sớm hơn?
+
+## 12. Đối chiếu TeraBox (cảm hứng, không sao chép — 2/1/2027)
+
+Nguyen chốt: **không bắt buộc giống TeraBox**; chỉ lấy cảm hứng,
+giữ nguyên bản sắc và thiết kế TeleDrive đã duyệt ở trên.
+Lưu ý nguồn: file ảnh chụp TeraBox không có trong workspace khi đối chiếu,
+nên phần này dựa trên mẫu giao diện TeraBox công khai (trang App Store
+và mô tả màn hình Home/Transfer/Albums), không dựa trên ảnh của Nguyen.
+Nếu Nguyen gửi ảnh cụ thể, đối chiếu lại từng màn trước khi code đợt 2.
+
+### Nhận (pattern tốt, đã có hoặc bổ sung vào đợt sau)
+- **Hàng lối tắt theo loại file** (Photos/Videos/Documents) ở Home:
+  TeleDrive đã có chip lọc mục 3 — giữ, chip mở Files đã lọc sẵn,
+  không tạo đích đến trùng như lỗi My Drive trước đây.
+- **Trung tâm truyền tải rõ số:** TeraBox hiện Completed / In progress /
+  Failed + tốc độ. TeleDrive bổ sung vào thẻ sao lưu Home và banner:
+  đã xác nhận x/y, lỗi n file (chạm xem tên file + lý do), tốc độ chỉ hiện
+  khi đo thật được, không bịa số.
+- **Album theo thời gian:** Gallery theo tháng (mục 5) — trùng hướng,
+  giữ nguyên.
+- **Tìm kiếm nổi bật đầu Files** và lọc theo loại: đã có mục 4, giữ.
+- **Recent/Starred/Offline dạng lối phụ:** chip Starred/Recent đã có;
+  Offline (file đã tải về máy) cân nhắc thêm chip khi có tính năng
+  tải ngoại tuyến thật, chưa hứa trước.
+- **Két riêng tư (Coffer):** TeleDrive đã có PIN lock + AES-GCM,
+  phân biệt rõ hơn và mặc định tắt — giữ cách của TeleDrive.
+- **Ảnh chụp dung lượng một liếc:** để ở Settings trên điện thoại,
+  rail phải trên desktop (mục 3/6), không chiếm đầu Home điện thoại.
+
+### Không nhận (trái quy tắc Nguyen / bản sắc TeleDrive)
+- **Nút "+" giữa tab bar:** Nguyen đã chốt bỏ hẳn "+",
+  giữ nút **File upload** nói rõ việc; không quay lại dấu cộng.
+- **Quảng cáo, Premium, xu/điểm danh/mini-game, banner khuyến mãi:**
+  không có trong TeleDrive, không thêm.
+- **Tab AI / công cụ AI tràn lan** (tạo ảnh, phụ đề, quét...):
+  ngoài phạm vi; TeleDrive tập trung sao lưu + quản lý file qua Telegram.
+- **Hero tiếp thị dung lượng kiểu "1024GB":** số hiển thị phải là
+  sự thật đã xác nhận của chính người dùng, không khẩu hiệu.
+- **Tab Share nổi bật và màn hình dày đặc:** chia sẻ là hành động
+  trên file, không phải tab chính; Home giữ thoáng, một việc một thẻ.
+- **Màu/thương hiệu TeraBox:** giữ icon máy bay + đám mây,
+  cobalt `#0b57d0` và hệ token "Quiet Vault" hiện có.
+
+### Kết luận
+Thiết kế đợt 1 giữ nguyên như đã duyệt. Điểm duy nhất bổ sung từ
+TeraBox là hàng số truyền tải (đã xác nhận / đang chạy / lỗi)
+trên thẻ sao lưu — đưa vào đợt 2 cùng Files/Gallery polish,
+không build riêng. Chưa build gì trong lần đối chiếu này.
+
+## 13. Trạng thái upload tích hợp, không nổi (Nguyen 2/1/2027)
+- Bỏ banner/pill nổi toàn app; không còn che nội dung/FAB, không cần Thu nhỏ.
+- Home: thẻ sao lưu đầu trang (x/y đã Telegram xác nhận, %, lỗi, đích, Tạm dừng/Tiếp tục/Upload), chạm mở sheet chi tiết.
+- Files: hàng tiến độ gọn trong luồng dưới đầu trang + nút tạm dừng/tiếp tục, chạm mở cùng sheet.
+- Tab Home: badge % khi đang chạy/tạm dừng, "!" khi chờ Wi-Fi/thiếu quyền; chạm tab về thẻ Home.
+- Gallery/Settings không lặp banner; Settings giữ chẩn đoán đầy đủ.
+- FAB Upload luôn hiện; số đếm realtime chỉ tăng khi Telegram xác nhận.

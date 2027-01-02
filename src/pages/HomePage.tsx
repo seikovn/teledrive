@@ -36,6 +36,8 @@ import { formatFileSize } from "@/lib/files/formatSize";
 import { formatShortDate } from "@/lib/files/formatDate";
 import { SegmentedStorageBar } from "@/components/layout/SegmentedStorageBar";
 import { MobileUploadFab } from "@/components/layout/MobileUploadFab";
+import { IosBackupStatusCard } from "@/components/settings/IosAutoBackupPanel";
+import { getPlatform } from "@/lib/platform";
 import { useFileStore } from "@/stores/fileStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useBackupProgressStore } from "@/stores/backupProgressStore";
@@ -540,6 +542,7 @@ export default function HomePage() {
 
         {/* Right Vault Rail — Private Channel Health & Storage Composition */}
         <aside className="space-y-4 order-1 lg:order-2">
+          {getPlatform()==="ios" && <IosBackupStatusCard /> }
           <section
             aria-label={t("home.backup.sectionLabel", "Backup status")}
             className={cn(
