@@ -8,7 +8,7 @@ import { getStorageChannelId, matchesStorageChannelTitle } from "../telegram/cha
 import { buildUploadCaption } from "../storage/channelFileParser";
 
 export interface IosAutoBackupSettings {
-  enabled: boolean; userOptedOut?: boolean; userStarted?: boolean; targetType: "storage" | "saved" | "channel"; destinationChosen?: boolean;
+  enabled: boolean; userOptedOut?: boolean; userStarted?: boolean; targetType: "storage" | "saved" | "channel"; destinationChosen?: boolean; destinationV2?: boolean;
   targetChannelId: string; targetChannelTitle: string;
   includeVideos: boolean; maxVideoSizeMB: number; wifiOnly: boolean;
   safeModeDelayMs: number; autoHashtag: boolean; pendingDeleteIds: string[];
@@ -20,7 +20,7 @@ export interface IosAutoBackupSettings {
 export const STORAGE_DESTINATION_TITLE = "TeleDrive Storage";
 export const defaultIosSettings: IosAutoBackupSettings = {
   enabled: true, targetType: "storage", targetChannelId: "",
-  targetChannelTitle: STORAGE_DESTINATION_TITLE, includeVideos: true,
+  targetChannelTitle: STORAGE_DESTINATION_TITLE, destinationV2: true, includeVideos: true,
   maxVideoSizeMB: 100, wifiOnly: true, safeModeDelayMs: 1500,
   autoHashtag: true, pendingDeleteIds: [],
 };
@@ -42,7 +42,17 @@ export function loadIosSettings(): IosAutoBackupSettings {
     // explicit choice (no destinationChosen flag) -> move to the
     // TeleDrive Storage channel, same place manual uploads land and
     // visible in the app. Explicit Saved Messages choice is respected.
-    if (parsed.targetType === "saved" && !parsed.destinationChosen) {
+    // Destination v2 (build 30): on device, backup still landed in the
+    // wrong place — the old destinationChosen flag could be set merely
+    // by touching the picker in earlier builds, so it cannot prove an
+    // explicit choice. One-time force to TeleDrive Storage /iPhone
+    // Backup; only choices made after this migration are respected.
+    if (!parsed.destinationV2) {
+      merged.targetType = "storage"; merged.targetChannelId = "";
+      merged.targetChannelTitle = STORAGE_DESTINATION_TITLE;
+      merged.destinationChosen = false; merged.destinationV2 = true;
+      saveIosSettings(merged);
+    } else if (parsed.targetType === "saved" && !parsed.destinationChosen) {
       merged.targetType = "storage"; merged.targetChannelId = "";
       merged.targetChannelTitle = STORAGE_DESTINATION_TITLE;
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getPlatform, viewportDiagnostics } from "@/lib/platform";
 import {
@@ -12,26 +12,65 @@ import {
 /** Global progress/permission banner — visible anywhere in the app. */
 export function IosAutoBackupBanner() {
   const [p, setP] = useState<BackupProgress | null>(null);
+  const [minimized, setMinimized] = useState(() =>
+    typeof localStorage !== "undefined" &&
+    localStorage.getItem("teledrive_backup_banner_minimized") === "1");
+  const setMin = (v: boolean) => { setMinimized(v);
+    try { localStorage.setItem("teledrive_backup_banner_minimized", v ? "1" : "0"); } catch {} };
+  const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => subscribeBackupProgress(setP), []);
+  // Publish the banner's real height so scroll content can pad its
+  // bottom by exactly that much — otherwise the fixed banner covers
+  // the last card/buttons on every screen (Home "Protect your
+  // folders" peeking out from behind it).
+  useEffect(() => {
+    const el = ref.current;
+    const root = document.documentElement;
+    if (!el) { root.style.setProperty("--backup-banner-height", "0px"); return; }
+    const apply = () => root.style.setProperty(
+      "--backup-banner-height", `${el.offsetHeight + 24}px`);
+    apply();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(apply) : null;
+    ro?.observe(el);
+    return () => { ro?.disconnect();
+      root.style.setProperty("--backup-banner-height", "0px"); };
+  });
   if (getPlatform() !== "ios" || !p) return null;
   const bar = "fixed left-3 right-3 bottom-[calc(var(--mobile-dock-clearance)+12px)] z-30 rounded-2xl border border-border bg-background/95 p-3 shadow-lg text-sm space-y-2";
   if (p.auth === "denied" || p.auth === "restricted") return (
-    <div className={bar}>
+    <div ref={ref} className={bar}>
       <p>📷 TeleDrive chưa được cấp quyền ảnh nên chưa tự sao lưu được.
         Vào Cài đặt iOS → TeleDrive → Ảnh → chọn “Tất cả ảnh”.</p>
       <Button size="sm" onClick={openIosAppSettings}>Mở Cài đặt iOS</Button>
     </div>);
   if (p.needsStart && !p.running) return (
-    <div className={bar}>
+    <div ref={ref} className={bar}>
       <p>📷 Sao lưu ảnh/video iPhone lên Telegram — toàn bộ thư viện, không chọn thủ công, đã tải rồi không tải lại.</p>
       <Button size="sm" className="w-full" onClick={() => void startIosAutoBackup()}>
         ⬆ Upload — bắt đầu sao lưu</Button>
     </div>);
   if (p.waitingWifi && !p.running) return (
-    <div className={bar}><p>📷 Tự sao lưu ảnh đang chờ Wi-Fi (tắt “Chỉ khi Wi-Fi” trong Settings để chạy bằng 4G/5G).</p></div>);
+    <div ref={ref} className={bar}><p>📷 Tự sao lưu ảnh đang chờ Wi-Fi (tắt “Chỉ khi Wi-Fi” trong Settings để chạy bằng 4G/5G).</p></div>);
   if (!p.running && !p.paused) return null;
+  if (minimized) return (
+    <div ref={ref} className="fixed right-3 bottom-[calc(var(--mobile-dock-clearance)+12px)] z-30 flex items-center gap-2 rounded-full border border-border bg-background/95 py-2 pl-3 pr-2 shadow-lg text-sm">
+      <button type="button" aria-label="Mở rộng banner sao lưu"
+        onClick={() => setMin(false)} className="tabular-nums">
+        📷 {p.paused ? "⏸" : ""}{p.current}/{p.total}
+        {p.total ? ` · ${Math.floor((p.current / p.total) * 100)}%` : ""} ▴
+      </button>
+      {p.paused
+        ? <Button size="sm" variant="outline" className="h-7 rounded-full px-2"
+            onClick={resumeIosAutoBackup}>▶</Button>
+        : <Button size="sm" variant="outline" className="h-7 rounded-full px-2"
+            onClick={pauseIosAutoBackup}>⏸</Button>}
+    </div>);
   return (
-    <div className={bar}>
+    <div ref={ref} className={bar}>
+      <button type="button" aria-label="Thu nhỏ banner sao lưu"
+        onClick={() => setMin(true)}
+        className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-muted-foreground">
+        ▾ Thu nhỏ</button>
       <p className="break-words [overflow-wrap:anywhere]">{p.paused ? "⏸ Đã tạm dừng sao lưu ảnh" :
         `📷 Đang tự sao lưu ảnh/video: ${p.current}/${p.total}`}
         {p.currentFile ? ` — ${p.currentFile}` : ""}
@@ -124,7 +163,7 @@ export default function IosAutoBackupPanel() {
           · chờ Wi-Fi={String(!!progress?.waitingWifi)} (kết nối={connectionType()})
           · Telegram={progress?.telegramStatus || (progress?.telegramConnected == null ? "chưa kiểm tra" : String(progress.telegramConnected))}
           · quét={progress?.scanStatus || "chưa quét"}/{progress?.scanTotal ?? 0} · đã bắt đầu={String(!!s.userStarted)}</p>
-        <p>Đích sao lưu: {destinationTitle(s)}</p>
+        <p>Đích sao lưu: {destinationTitle(s)}{s.targetType === "storage" ? " · thư mục /iPhone Backup" : ""}</p>
         <p>File cuối đã xác nhận trên Telegram: {progress?.lastMessageId
           ? `${progress.lastUploadedFile} → ${progress.lastDestination} · message #${progress.lastMessageId}`
           : "chưa có file nào được Telegram xác nhận trong phiên này"}</p>

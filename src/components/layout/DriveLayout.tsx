@@ -1161,7 +1161,7 @@ export default function DriveLayout() {
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-surface dark:bg-surface md:mr-3 md:mb-3 lg:mr-4 lg:mb-4 md:rounded-[20px] md:border md:border-slate-200/60 md:dark:border-white/[0.08] md:shadow-xs border-0 pb-[calc(var(--mobile-dock-clearance)+1.5rem)] md:pb-[var(--safe-area-bottom,0px)] relative z-10"
+          className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-surface dark:bg-surface md:mr-3 md:mb-3 lg:mr-4 lg:mb-4 md:rounded-[20px] md:border md:border-slate-200/60 md:dark:border-white/[0.08] md:shadow-xs border-0 pb-[calc(var(--mobile-dock-clearance)+var(--backup-banner-height,0px)+1.5rem)] md:pb-[var(--safe-area-bottom,0px)] relative z-10"
         >
           <IndexLoadBanner />
           {/* Pull to refresh spinner — GPU transform only while dragging */}

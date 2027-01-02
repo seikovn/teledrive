@@ -314,7 +314,7 @@ export default function SettingsPage() {
           <aside
             className={`w-full md:w-[var(--sidebar-width)] shrink-0 overflow-y-auto px-3.5 py-2 md:pt-1 md:pb-[max(0.75rem,var(--safe-area-bottom,0px))] flex flex-col justify-between gap-4 ${
               isMobile && !mobileShowContent
-                ? "pb-[calc(var(--mobile-dock-clearance)+1.5rem)]"
+                ? "pb-[calc(var(--mobile-dock-clearance)+var(--backup-banner-height,0px)+1.5rem)]"
                 : "pb-[max(var(--safe-area-bottom,1.5rem),1.5rem)]"
             }`}
           >
@@ -404,7 +404,7 @@ export default function SettingsPage() {
         {/* Settings Panel Content Area */}
         {(!isMobile || mobileShowContent) && (
           <div className="flex-1 overflow-hidden md:mr-3 md:mb-3 lg:mr-4 lg:mb-4 md:rounded-[20px] bg-surface border-0 md:border md:border-border/80 shadow-xs flex flex-col">
-            <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 md:p-6 pb-[calc(var(--mobile-dock-clearance)+1.5rem)] md:pb-[max(1.5rem,var(--safe-area-bottom,0px))]">
+            <div className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 sm:p-5 md:p-6 pb-[calc(var(--mobile-dock-clearance)+var(--backup-banner-height,0px)+1.5rem)] md:pb-[max(1.5rem,var(--safe-area-bottom,0px))]">
               <div key={activeSection} className="w-full max-w-4xl animate-fade-in">
                 <ActiveComponent />
               </div>

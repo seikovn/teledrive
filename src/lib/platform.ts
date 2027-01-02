@@ -75,7 +75,13 @@ export async function initPlatform(): Promise<void> {
     root.classList.add(`platform-${p}`);
     if (p === "android" || p === "ios") {
       root.classList.add("platform-mobile");
-      root.style.setProperty("--safe-area-top", "max(env(safe-area-inset-top, 0px), 24px)");
+      // LiveContainer/sideload hosts can report env(safe-area-inset-top)=0
+      // while the iOS status bar / Dynamic Island still overlays the web
+      // view, obscuring headers. iOS floor 59px (Dynamic Island inset);
+      // on real devices env() already reports ~59px so max() is a no-op.
+      root.style.setProperty("--safe-area-top",
+        p === "ios" ? "max(env(safe-area-inset-top, 0px), 59px)"
+                    : "max(env(safe-area-inset-top, 0px), 24px)");
       root.style.setProperty("--safe-area-bottom", "max(env(safe-area-inset-bottom, 0px), 16px)");
     }
   }

@@ -172,9 +172,22 @@ describe("storage channel destination (default, visible in app)", () => {
     expect(destinationTitle(defaultIosSettings)).toBe("TeleDrive Storage");
     expect(loadIosSettings().targetType).toBe("storage");
   });
-  it("migrates old Saved Messages default, respects explicit choice", () => {
-    saveIosSettings({ ...defaultIosSettings, targetType: "saved", targetChannelTitle: "Saved Messages" });
+  it("destination v2 forces TeleDrive Storage once, then respects choice", () => {
+    // Pre-v2 stored settings (no destinationV2): even a set
+    // destinationChosen flag is not trusted (picker touch in old builds).
+    const legacy = { ...defaultIosSettings, destinationV2: undefined,
+      targetType: "saved" as const, destinationChosen: true,
+      targetChannelTitle: "Saved Messages" };
+    saveIosSettings(legacy);
+    const migrated = loadIosSettings();
+    expect(migrated.targetType).toBe("storage");
+    expect(migrated.destinationV2).toBe(true);
+    expect(loadIosSettings().targetType).toBe("storage"); // persisted
+    const legacyChannel = { ...legacy, targetType: "channel" as const,
+      targetChannelId: "-100999", targetChannelTitle: "Wrong Channel" };
+    saveIosSettings(legacyChannel);
     expect(loadIosSettings().targetType).toBe("storage");
+    // Choice made after v2 is respected.
     saveIosSettings({ ...defaultIosSettings, targetType: "saved", destinationChosen: true });
     expect(loadIosSettings().targetType).toBe("saved");
   });
