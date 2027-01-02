@@ -194,6 +194,15 @@ describe("Responsive UI & Display-Size Invariants", () => {
     expect(mobileNavSrc).toContain("border-t");
     expect(css).toContain("--mobile-dock-offset: 0px");
     expect(mobileNavSrc).toContain("h-[calc(var(--mobile-nav-height)+var(--safe-area-bottom,0px))]");
+    // Consensus (Muse+Miso): no floating banner, NO arrow/% on tab bar —
+    // red badge with error count only; healthy thin row under Home header,
+    // error/not-started large card, detail sheet from the row/card.
+    expect(mobileNavSrc).not.toContain("ArrowUp");
+    expect(mobileNavSrc).toContain("backupErrorCount");
+    expect(mobileNavSrc).toContain("bg-destructive");
+    const panelSrc = fs.readFileSync(path.join(ROOT_DIR, "src/components/settings/IosAutoBackupPanel.tsx"), "utf8");
+    expect(panelSrc).toContain("IosBackupDetailSheet");
+    expect(homePageSrc.indexOf("<IosBackupStatusCard")).toBeLessThan(homePageSrc.indexOf("home-photos-heading"));
   });
 
   it("uses fluid Toast sizing on 320px screens, accessible dark border contrast, and non-blocking viewport zoom", () => {

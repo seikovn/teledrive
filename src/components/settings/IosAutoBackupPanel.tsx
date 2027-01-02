@@ -18,7 +18,7 @@ export function useIosBackupProgress() {
 const pct = (p: BackupProgress) => p.total ? Math.min(100, Math.floor(p.current/p.total*100)) : 0;
 const active = (p: BackupProgress|null) => !!p && (p.running || p.paused || p.needsStart || p.waitingWifi || p.auth==="denied" || p.auth==="restricted");
 
-function DetailSheet({p,open,onOpenChange}:{p:BackupProgress;open:boolean;onOpenChange:(v:boolean)=>void}) {
+export function IosBackupDetailSheet({p,open,onOpenChange}:{p:BackupProgress;open:boolean;onOpenChange:(v:boolean)=>void}) {
   const s=loadIosSettings();
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-w-sm rounded-3xl">
     <DialogHeader><DialogTitle>Chi tiết sao lưu iPhone</DialogTitle></DialogHeader>
@@ -37,23 +37,53 @@ function DetailSheet({p,open,onOpenChange}:{p:BackupProgress;open:boolean;onOpen
     </div></DialogContent></Dialog>;
 }
 
-/** Integrated Home backup card — primary place for upload status. */
+/** Consensus (Muse+Miso): healthy = thin row under Home header;
+ *  error / not-started = large card. No floating banner, no tab-bar %. */
 export function IosBackupStatusCard() {
   const p=useIosBackupProgress(); const [open,setOpen]=useState(false);
   if(!p) return null;
-  const title=p.auth==="denied"||p.auth==="restricted"?"Chưa có quyền ảnh":p.needsStart&&!p.running?"Sao lưu ảnh/video iPhone":p.waitingWifi&&!p.running?"Đang chờ Wi-Fi":p.paused?"Đã tạm dừng sao lưu":p.running?"Đang sao lưu lên Telegram":"Đã sao lưu";
-  return <section aria-label="Trạng thái sao lưu iPhone" className="rounded-2xl border border-border/80 bg-secondary/75 dark:bg-card p-4 space-y-3">
+  const denied=p.auth==="denied"||p.auth==="restricted";
+  const notStarted=p.needsStart&&!p.running;
+  const attention=denied||notStarted||p.failed>0;
+  if(!attention){
+    const label=p.paused?`Đã tạm dừng sao lưu · ${p.current}/${p.total} · ${pct(p)}%`
+      :p.waitingWifi&&!p.running?`Đang chờ Wi-Fi để sao lưu · ${p.current}/${p.total}`
+      :p.running?`Đang sao lưu ${p.current}/${p.total} file đã xác nhận · ${pct(p)}%`
+      :p.total?`Đã sao lưu ${p.current}/${p.total} file · TeleDrive Storage · /iPhone Backup`
+      :"Sao lưu iPhone · TeleDrive Storage · /iPhone Backup";
+    return <section aria-label="Trạng thái sao lưu iPhone" className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5">
+      <button type="button" onClick={()=>setOpen(true)} aria-label={`${label}. Chạm để xem chi tiết`}
+        className="flex-1 min-w-0 min-h-11 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
+        <span className="flex items-center gap-2 text-[13px] tabular-nums">
+          <span aria-hidden="true" className={p.running?"text-[#0b57d0] font-bold":"text-muted-foreground"}>{p.running?"↑":p.paused?"⏸":"✓"}</span>
+          <span className="truncate">{label}</span>
+          <span className="text-xs text-primary shrink-0 ml-auto">Chi tiết ›</span>
+        </span>
+        {(p.running||p.paused)&&<span className="block h-1 rounded bg-background overflow-hidden mt-1"><span className="block h-full bg-[#0b57d0] transition-all" style={{width:`${pct(p)}%`}}/></span>}
+      </button>
+      {p.paused?<Button size="sm" variant="outline" className="min-h-11 shrink-0" onClick={resumeIosAutoBackup}>▶ Tiếp tục</Button>
+        :p.running?<Button size="sm" variant="ghost" className="min-h-11 shrink-0" onClick={pauseIosAutoBackup}>⏸ Tạm dừng</Button>:null}
+      <IosBackupDetailSheet p={p} open={open} onOpenChange={setOpen}/>
+    </section>;
+  }
+  const title=denied?"Chưa có quyền ảnh — sao lưu chưa chạy":notStarted?"Sao lưu ảnh/video iPhone chưa bắt đầu":`Sao lưu có ${p.failed} file lỗi`;
+  return <section aria-label="Trạng thái sao lưu iPhone" className="rounded-2xl border-2 border-destructive/50 bg-destructive/5 dark:bg-destructive/10 p-4 space-y-3">
     <button type="button" onClick={()=>setOpen(true)} className="w-full text-left min-h-11 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
-      <span className="flex items-baseline justify-between gap-3"><b className="text-sm">📷 {title}</b><span className="text-xs text-primary shrink-0">Chi tiết ›</span></span>
-      <span className="block text-xs text-muted-foreground mt-1 tabular-nums">{p.total?`${p.current}/${p.total} file đã xác nhận · ${pct(p)}%`:"TeleDrive Storage · /iPhone Backup"}{p.failed?` · lỗi ${p.failed}`:""}</span>
-      {(p.running||p.paused)&&<span className="block h-1.5 rounded bg-muted overflow-hidden mt-2"><span className="block h-full bg-primary transition-all" style={{width:`${pct(p)}%`}}/></span>}
+      <span className="flex items-baseline justify-between gap-3"><b className="text-base">⚠️ {title}</b><span className="text-xs text-primary shrink-0">Chi tiết ›</span></span>
+      <span className="block text-sm text-muted-foreground mt-1 tabular-nums">
+        {denied?"Cho phép TeleDrive truy cập “Tất cả ảnh” để tự sao lưu toàn bộ thư viện, không chọn thủ công."
+          :notStarted?"Nhấn Upload → cho phép truy cập ảnh → toàn bộ ảnh/video tự tải lên TeleDrive Storage · /iPhone Backup."
+          :`${p.current}/${p.total} file đã được Telegram xác nhận · ${pct(p)}% · lỗi ${p.failed} file — chạm để xem tên file và lý do.`}
+      </span>
+      {p.lastError&&<span className="block text-xs text-destructive mt-1 break-all [overflow-wrap:anywhere]">Lỗi gần nhất: {p.lastError}</span>}
     </button>
-    <div className="flex gap-2">
-      {p.needsStart&&!p.running&&<Button size="sm" className="min-h-11" onClick={()=>void startIosAutoBackup()}>⬆ Upload — bắt đầu sao lưu</Button>}
-      {p.paused?<Button size="sm" className="min-h-11" onClick={resumeIosAutoBackup}>▶ Tiếp tục</Button>:p.running?<Button size="sm" variant="outline" className="min-h-11" onClick={pauseIosAutoBackup}>⏸ Tạm dừng</Button>:null}
-      {(p.auth==="denied"||p.auth==="restricted")&&<Button size="sm" className="min-h-11" onClick={openIosAppSettings}>Mở Cài đặt iOS</Button>}
+    <div className="flex gap-2 flex-wrap">
+      {notStarted&&<Button className="min-h-11" onClick={()=>void startIosAutoBackup()}>⬆ Upload — bắt đầu sao lưu</Button>}
+      {denied&&<Button className="min-h-11" onClick={openIosAppSettings}>Mở Cài đặt iOS</Button>}
+      {p.paused?<Button className="min-h-11" onClick={resumeIosAutoBackup}>▶ Tiếp tục</Button>
+        :p.running?<Button variant="outline" className="min-h-11" onClick={pauseIosAutoBackup}>⏸ Tạm dừng</Button>:null}
     </div>
-    <DetailSheet p={p} open={open} onOpenChange={setOpen}/>
+    <IosBackupDetailSheet p={p} open={open} onOpenChange={setOpen}/>
   </section>;
 }
 
@@ -67,13 +97,12 @@ export function IosBackupHeaderProgress() {
       {(p.running||p.paused)&&<span className="block h-1 rounded bg-background overflow-hidden mt-1"><span className="block h-full bg-primary" style={{width:`${pct(p)}%`}}/></span>}
     </button>
     {p.paused?<Button size="sm" className="min-h-11" onClick={resumeIosAutoBackup}>▶</Button>:p.running?<Button size="sm" variant="outline" className="min-h-11" onClick={pauseIosAutoBackup}>⏸</Button>:p.needsStart?<Button size="sm" className="min-h-11" onClick={()=>void startIosAutoBackup()}>Upload</Button>:null}
-    <DetailSheet p={p} open={open} onOpenChange={setOpen}/>
+    <IosBackupDetailSheet p={p} open={open} onOpenChange={setOpen}/>
   </div>;
 }
 
 /** Deprecated floating banner: status now lives in Home card, Files header and tab badge. */
 export function IosAutoBackupBanner() {
-  useEffect(()=>{document.documentElement.style.setProperty("--backup-banner-height","0px");},[]);
   return null;
 }
 

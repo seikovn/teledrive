@@ -314,6 +314,8 @@ export default function HomePage() {
         </div>
       </div>
 
+      {getPlatform()==="ios" && <IosBackupStatusCard />}
+
       {/* Desktop 2-column asymmetric Bento workspace (stacks naturally on mobile) */}
       <div className="flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_348px] gap-5 lg:gap-6 items-stretch lg:items-start">
         {/* Primary Work Plane */}
@@ -542,7 +544,6 @@ export default function HomePage() {
 
         {/* Right Vault Rail — Private Channel Health & Storage Composition */}
         <aside className="space-y-4 order-1 lg:order-2">
-          {getPlatform()==="ios" && <IosBackupStatusCard /> }
           <section
             aria-label={t("home.backup.sectionLabel", "Backup status")}
             className={cn(

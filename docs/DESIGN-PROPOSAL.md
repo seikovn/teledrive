@@ -199,8 +199,8 @@ không build riêng. Chưa build gì trong lần đối chiếu này.
 
 ## 13. Trạng thái upload tích hợp, không nổi (Nguyen 2/1/2027)
 - Bỏ banner/pill nổi toàn app; không còn che nội dung/FAB, không cần Thu nhỏ.
-- Home: thẻ sao lưu đầu trang (x/y đã Telegram xác nhận, %, lỗi, đích, Tạm dừng/Tiếp tục/Upload), chạm mở sheet chi tiết.
+- Home: khỏe = hàng mỏng ngay dưới header (↑ xanh khi chạy, x/y đã xác nhận · %, thanh mảnh, Tạm dừng/Tiếp tục, chạm mở sheet chi tiết); lỗi/chưa bắt đầu/thiếu quyền = thẻ lớn viền đỏ với hành động rõ (Upload/Mở Cài đặt iOS).
 - Files: hàng tiến độ gọn trong luồng dưới đầu trang + nút tạm dừng/tiếp tục, chạm mở cùng sheet.
-- Tab Home: badge % khi đang chạy/tạm dừng, "!" khi chờ Wi-Fi/thiếu quyền; chạm tab về thẻ Home.
+- Tab bar: KHÔNG mũi tên/%; chỉ badge đỏ số file lỗi trên tab Home khi có lỗi (đồng thuận Muse+Miso — tab bar giữ sạch, số liệu sống ở hàng Home/sheet).
 - Gallery/Settings không lặp banner; Settings giữ chẩn đoán đầy đủ.
 - FAB Upload luôn hiện; số đếm realtime chỉ tăng khi Telegram xác nhận.

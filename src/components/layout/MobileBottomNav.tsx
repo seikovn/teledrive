@@ -44,7 +44,8 @@ export function MobileBottomNav() {
   }, [location.pathname]);
   const { t } = useTranslation("drive");
   const backup = useIosBackupProgress();
-  const backupBadge = backup && (backup.running||backup.paused) ? (backup.total?`${Math.floor(backup.current/backup.total*100)}%`:"…") : backup && (backup.auth==="denied"||backup.auth==="restricted"||backup.waitingWifi) ? "!" : null;
+  // Consensus: NO arrow/% on the tab bar — red badge with error count only.
+  const backupErrorCount = backup && backup.failed > 0 ? backup.failed : 0;
 
   const tabs = useMemo(
     () => [
@@ -87,7 +88,7 @@ export function MobileBottomNav() {
               <Link
                 key={item.path}
                 to={item.path}
-                aria-label={item.path==="/drive/home"&&backupBadge?`${item.label}, sao lưu ${backupBadge}`:item.label}
+                aria-label={item.path==="/drive/home"&&backupErrorCount?`${item.label}, sao lưu có ${backupErrorCount} file lỗi`:item.label}
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "group relative flex flex-col items-center justify-center flex-1 min-w-0 h-full transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.94]",
@@ -107,7 +108,7 @@ export function MobileBottomNav() {
                   weight={isActive ? "fill" : "regular"}
                   className="relative h-5 w-5 shrink-0"
                 />
-                {item.path==="/drive/home"&&backupBadge&&<span aria-hidden="true" className="absolute top-0.5 right-[calc(50%-26px)] z-10 min-w-5 rounded-full bg-primary px-1 py-0.5 text-center text-[10px] font-bold leading-none text-primary-foreground tabular-nums">{backupBadge}</span>}
+                {item.path==="/drive/home"&&backupErrorCount>0&&<span aria-hidden="true" className="absolute top-0.5 right-[calc(50%-24px)] z-10 min-w-5 rounded-full bg-destructive px-1 py-0.5 text-center text-[10px] font-bold leading-none text-white tabular-nums">{backupErrorCount>99?"99+":backupErrorCount}</span>}
                 <span className="relative text-[11px] leading-none font-medium tracking-tight truncate max-w-full px-1 mt-0.5">
                   {item.label}
                 </span>
