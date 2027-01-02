@@ -3,6 +3,7 @@ import { getClient } from "../telegram/client";
 import { getMtprotoBackendMode, uploadFileNative } from "../telegram/nativeBackend";
 import { getActiveNativeContext, resolveNativeChannelRef, rpcListChannels } from "../telegram/rpcClient";
 import { useAuthStore } from "../../stores/authStore";
+import { useFileStore } from "../../stores/fileStore";
 import { getPlatform } from "../platform";
 import { getStorageChannelId, matchesStorageChannelTitle } from "../telegram/channelManager";
 import { buildUploadCaption } from "../storage/channelFileParser";
@@ -441,6 +442,15 @@ async function runLoop(): Promise<number> {
   }
   emit({ telegramConnected: true, telegramStatus: `${sender.label} → ${sender.destination}`, lastDestination: sender.destination });
   let doneCount = 0; let failed = 0; let grandTotal = 0;
+  // Progress is CUMULATIVE (checkpoint size), not per-session: showing
+  // session count made 870 -> 44 look like checkpoint loss on reopen.
+  const cumulative = () => getUploadedIds().length;
+  // Duplicate guard: if checkpoint was lost (reinstall/new container)
+  // but files already exist in /iPhone Backup, skip re-upload by
+  // name+size match and re-seed the checkpoint instead.
+  const existing = new Set(useFileStore.getState().files
+    .filter((f:any)=>f.folderPath==="/iPhone Backup" && !f.trashed)
+    .map((f:any)=>`${f.name}|${Number(f.size)||0}`));
   emit({ running: true, paused: false, waitingWifi: false, done: false, failed: 0 });
   try {
     await invoke("ios_set_keep_screen_on", { enabled: true }).catch(() => {});
@@ -459,7 +469,7 @@ async function runLoop(): Promise<number> {
       const items: any[] = res?.items ?? [];
       if (res?.status) emit({ auth: res.status });
       if (!grandTotal) grandTotal = res?.total ?? items.length;
-      emit({ total: grandTotal, current: doneCount,
+      emit({ total: grandTotal, current: cumulative(),
         scanStatus: String(res?.status ?? "unknown"), scanTotal: res?.total ?? 0 });
       if (!items.length) {
         emit({ done: true, lastError: grandTotal > 0
@@ -469,7 +479,14 @@ async function runLoop(): Promise<number> {
       let progressed = false;
       for (const it of items) {
         if (pauseRequested) break;
-        emit({ current: doneCount, total: grandTotal, currentFile: it.fileName });
+        emit({ current: cumulative(), total: grandTotal, currentFile: it.fileName });
+        if (existing.has(`${it.fileName}|${Number(it.fileSize)||0}`)) {
+          markUploaded(it.localIdentifier); progressed = true;
+          emit({ current: cumulative(), total: grandTotal,
+            telegramStatus: `đã có trên Telegram, bỏ qua trùng: ${it.fileName}` });
+          await invoke("ios_cleanup_temp_file", { path: it.filePath }).catch(() => {});
+          continue;
+        }
         try {
           let confirmed: ConfirmedUpload;
           for (;;) {
@@ -494,7 +511,7 @@ async function runLoop(): Promise<number> {
             ).catch((e: any) => emit({ lastError:
               `đã lên Telegram nhưng chưa hiện trong app: ${e?.message ?? e}` }));
           }
-          emit({ telegramConnected: true, current: doneCount,
+          emit({ telegramConnected: true, current: cumulative(),
             lastUploadedFile: it.fileName, lastMessageId: confirmed.messageId,
             lastDestination: confirmed.destination,
             telegramStatus: `upload OK via ${sender.label} → ${confirmed.destination} msg#${confirmed.messageId}` });

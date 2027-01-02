@@ -663,7 +663,7 @@ const FileListRow = React.memo(function FileListRow({
         {...(isDir ? { "data-folder-id": file.id } : {})}
         style={{ animationDelay: `${Math.min(index, 15) * 20}ms` }}
         className={cn(
-          "group border-b border-slate-100 dark:border-white/[0.03] hover:bg-[#f0f4f9] dark:hover:bg-[#161719] cursor-pointer transition-colors duration-100 h-11 sm:h-12 [content-visibility:auto] [contain-intrinsic-size:auto_48px]",
+          "group border-b border-slate-100 dark:border-white/[0.03] hover:bg-[#f0f4f9] dark:hover:bg-[#161719] cursor-pointer transition-colors duration-100 h-[60px] sm:h-12 [content-visibility:auto] [contain-intrinsic-size:auto_60px] sm:[contain-intrinsic-size:auto_48px]",
           isSelected && "bg-[#c2e7ff]/40 dark:bg-[#004a77]/35 text-[#001d35] dark:text-[#c2e7ff]",
           isDragOver && isDir && "bg-[#c2e7ff]/70 dark:bg-[#004a77]/70 ring-2 ring-[#0b57d0]",
           isBeingDragged && "opacity-40"
@@ -685,7 +685,7 @@ const FileListRow = React.memo(function FileListRow({
             className="h-4.5 w-4.5 sm:h-4 sm:w-4 rounded-sm border-slate-300 dark:border-white/[0.14] text-[#0b57d0] focus:ring-[#0b57d0]/20 dark:bg-[#161719] transition-colors cursor-pointer"
           />
         </td>
-        <td className="py-2 sm:py-3 px-2.5 sm:px-4 font-medium text-[#1f1f1f] dark:text-[#e3e3e3] text-xs md:text-sm min-w-0">
+        <td className="py-2 sm:py-3 px-2.5 sm:px-4 font-medium text-[#1f1f1f] dark:text-[#e3e3e3] text-[15px] min-w-0">
           <div className="flex items-center gap-2.5 sm:gap-3 pointer-events-none">
             <FileIcon name={file.name} mime={file.mime} size="sm" className="shrink-0" color={file.color} />
             <div className="min-w-0 flex-1">
@@ -703,7 +703,7 @@ const FileListRow = React.memo(function FileListRow({
                   <CheckCircle weight="fill" className="h-3.5 w-3.5 text-emerald-500 shrink-0 ml-0.5" />
                 )}
               </div>
-              <div className="sm:hidden text-[11px] text-[#444746] dark:text-[#8e918f] font-normal flex items-center gap-1.5 mt-0.5">
+              <div className="sm:hidden text-[13px] text-[#444746] dark:text-[#8e918f] font-normal flex items-center gap-1.5 mt-0.5">
                 <span>{formattedSize}</span>
                 <span>•</span>
                 <span>{formattedDateShort}</span>
@@ -711,13 +711,13 @@ const FileListRow = React.memo(function FileListRow({
             </div>
           </div>
         </td>
-        <td className="py-3 px-4 hidden sm:table-cell text-xs text-[#444746] dark:text-[#8e918f] pointer-events-none">
+        <td className="py-3 px-4 hidden sm:table-cell text-[13px] text-[#444746] dark:text-[#8e918f] pointer-events-none">
           {fileTypeLabel}
         </td>
-        <td className="py-3 px-4 hidden md:table-cell text-xs text-[#444746] dark:text-[#8e918f] pointer-events-none">
+        <td className="py-3 px-4 hidden md:table-cell text-[13px] text-[#444746] dark:text-[#8e918f] pointer-events-none">
           {formattedSize}
         </td>
-        <td className="py-3 px-4 hidden lg:table-cell text-xs text-[#444746] dark:text-[#8e918f] pointer-events-none">
+        <td className="py-3 px-4 hidden lg:table-cell text-[13px] text-[#444746] dark:text-[#8e918f] pointer-events-none">
           {formattedDateFull}
         </td>
         <td className="py-2.5 sm:py-3 px-2 sm:px-4 text-center" data-no-drag onClick={(e) => e.stopPropagation()}>
@@ -1877,7 +1877,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
   };
 
   return (
-    <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
+    <div className={cn("flex flex-col h-full min-w-0 overflow-x-clip px-4 pt-4 pb-40 sm:px-6 sm:py-6 space-y-4", isDraggingActive && "dragging-active")}>
       {mode === "drive" && <IosBackupHeaderProgress />}
       {mode === "drive" && (
         <MobileUploadFab onNewFolder={() => setCreateDialogOpen(true)} />
@@ -1892,13 +1892,13 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                 {headerTitle}
               </h1>
               {bootstrapComplete && !isLoading && displayFiles.length > 0 && (
-                <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                <span className="text-[13px] text-muted-foreground tabular-nums shrink-0">
                   {t("browser.dragPreview.items", { count: displayFiles.length })}
                 </span>
               )}
             </div>
             {(mode === "drive" || mode === "backups") && breadcrumbs.length > 0 && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto no-scrollbar whitespace-nowrap py-0.5">
+              <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground overflow-x-auto no-scrollbar whitespace-nowrap py-0.5">
                 {mode === "drive" ? (
                   <Link
                     to="/drive/my-drive"
@@ -2065,7 +2065,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
 
       {/* Read-only banner for Backups — Quiet Vault neutral callout with clickable Settings link */}
       {mode === "backups" && (
-        <div className="flex items-start gap-3 px-4 py-3 rounded-2xl border border-border/80 bg-muted/60 text-xs text-foreground shrink-0">
+        <div className="flex items-start gap-3 px-4 py-3 rounded-2xl border border-border/80 bg-muted/60 text-[13px] text-foreground shrink-0">
           <ShieldCheck weight="duotone" className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
           <div className="flex-1 min-w-0 leading-relaxed">
             <p className="font-semibold text-foreground">{t("browser.backupsBanner.title")}</p>
@@ -2106,7 +2106,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   type="button"
                   onClick={() => setFilterType(filter)}
                   className={cn(
-                    "h-9 md:h-auto px-3 py-1.5 sm:px-3.5 text-xs font-medium rounded-lg border transition-[transform,background-color,border-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap active:scale-95 inline-flex items-center gap-1.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                    "h-10 md:h-auto px-3 py-1.5 sm:px-3.5 text-sm font-medium rounded-lg border transition-[transform,background-color,border-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap active:scale-95 inline-flex items-center gap-1.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                     isActive
                       ? "bg-[#c2e7ff] text-[#001d35] border-transparent font-semibold dark:bg-[#004a77] dark:text-[#c2e7ff] shadow-xs"
                       : "bg-white dark:bg-[#161719] border-slate-300/70 dark:border-white/[0.04] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] hover:text-[#1f1f1f] dark:hover:text-[#e3e3e3]"
@@ -2125,7 +2125,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   type="button"
                   aria-label={t("browser.filters.dateLabel", "Filter by date")}
                   className={cn(
-                    "h-9 md:h-auto px-2.5 py-1.5 sm:px-3 text-xs font-medium rounded-lg border transition-[transform,background-color,border-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap active:scale-95 inline-flex items-center gap-1.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                    "h-10 md:h-auto px-2.5 py-1.5 sm:px-3 text-sm font-medium rounded-lg border transition-[transform,background-color,border-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap active:scale-95 inline-flex items-center gap-1.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                     dateRangeFilter !== "all"
                       ? "bg-[#c2e7ff] text-[#001d35] border-transparent font-semibold dark:bg-[#004a77] dark:text-[#c2e7ff] shadow-xs"
                       : "bg-white dark:bg-[#161719] border-slate-300/70 dark:border-white/[0.04] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] hover:text-[#1f1f1f] dark:hover:text-[#e3e3e3]"
@@ -2155,7 +2155,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   <DropdownMenuItem
                     key={opt.value}
                     onClick={() => setDateRangeFilter(opt.value)}
-                    className="text-xs rounded-lg cursor-pointer flex items-center justify-between"
+                    className="text-sm rounded-lg cursor-pointer flex items-center justify-between min-h-[40px]"
                   >
                     <span>{opt.label}</span>
                     {dateRangeFilter === opt.value && <Check weight="bold" className="h-3.5 w-3.5" />}
@@ -2171,7 +2171,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   type="button"
                   aria-label={t("browser.filters.sizeLabel", "Filter by size")}
                   className={cn(
-                    "h-9 md:h-auto px-2.5 py-1.5 sm:px-3 text-xs font-medium rounded-lg border transition-[transform,background-color,border-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap active:scale-95 inline-flex items-center gap-1.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                    "h-10 md:h-auto px-2.5 py-1.5 sm:px-3 text-sm font-medium rounded-lg border transition-[transform,background-color,border-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap active:scale-95 inline-flex items-center gap-1.5 shrink-0 outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B57D0]/50 dark:focus-visible:ring-[#8ab4f8]/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
                     sizeRangeFilter !== "all"
                       ? "bg-[#c2e7ff] text-[#001d35] border-transparent font-semibold dark:bg-[#004a77] dark:text-[#c2e7ff] shadow-xs"
                       : "bg-white dark:bg-[#161719] border-slate-300/70 dark:border-white/[0.04] text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] hover:text-[#1f1f1f] dark:hover:text-[#e3e3e3]"
@@ -2201,7 +2201,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   <DropdownMenuItem
                     key={opt.value}
                     onClick={() => setSizeRangeFilter(opt.value)}
-                    className="text-xs rounded-lg cursor-pointer flex items-center justify-between"
+                    className="text-sm rounded-lg cursor-pointer flex items-center justify-between min-h-[40px]"
                   >
                     <span>{opt.label}</span>
                     {sizeRangeFilter === opt.value && <Check weight="bold" className="h-3.5 w-3.5" />}
@@ -2218,7 +2218,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   setSizeRangeFilter("all");
                 }}
                 aria-label={t("browser.filters.clear", "Clear filters")}
-                className="h-9 md:h-auto px-2 py-1.5 text-xs font-medium rounded-lg text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] cursor-pointer whitespace-nowrap inline-flex items-center gap-1 shrink-0"
+                className="h-10 md:h-auto px-2 py-1.5 text-sm font-medium rounded-lg text-[#0b57d0] dark:text-[#a8c7fa] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] cursor-pointer whitespace-nowrap inline-flex items-center gap-1 shrink-0"
               >
                 <X weight="bold" className="h-3.5 w-3.5" />
                 <span>{t("browser.filters.clear", "Clear")}</span>
@@ -2238,7 +2238,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-9 md:h-8 rounded-lg text-xs font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] border border-slate-300/70 dark:border-white/[0.04] px-2.5 sm:px-3 flex items-center gap-1.5 cursor-pointer shrink-0 max-w-[60vw]"
+                className="h-10 md:h-9 rounded-lg text-sm font-medium text-[#444746] dark:text-[#c4c7c5] hover:bg-[#f0f4f9] dark:hover:bg-[#1f2124] border border-slate-300/70 dark:border-white/[0.04] px-2.5 sm:px-3 flex items-center gap-1.5 cursor-pointer shrink-0 max-w-[60vw]"
               >
                 <ArrowsDownUp weight="bold" className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden sm:inline">{t("browser.sort.label", { sort: sortLabel })}</span>
@@ -2261,7 +2261,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   key={opt.value}
                   onClick={() => setSortBy(opt.value)}
                   className={cn(
-                    "flex items-center justify-between px-3 py-2 text-xs rounded-lg cursor-pointer hover:bg-muted text-foreground",
+                    "flex items-center justify-between px-3 py-2 text-sm rounded-lg cursor-pointer hover:bg-muted text-foreground min-h-[40px]",
                     activeSortBy === opt.value && "font-semibold text-primary bg-accent/40"
                   )}
                 >
@@ -2320,14 +2320,14 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                     <>
                       <DropdownMenuItem
                         onSelect={(e) => { e.preventDefault(); void startIosAutoBackup(); }}
-                        className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                        className="rounded-xl text-sm font-semibold px-3 py-2.5 min-h-[44px] cursor-pointer flex items-center gap-2.5"
                       >
                         <UploadSimple weight="bold" className="h-4 w-4 text-primary" />
                         <span>{t("drive:newMenu.uploadBackup", "Upload — back up photos & videos")}</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={(e) => { e.preventDefault(); triggerPhotoPicker(); }}
-                        className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                        className="rounded-xl text-sm font-semibold px-3 py-2.5 min-h-[44px] cursor-pointer flex items-center gap-2.5"
                       >
                         <Images weight="duotone" className="h-4 w-4 text-primary" />
                         <span>{t("drive:newMenu.manualPhotoUpload", "Manual: photos & videos")}</span>
@@ -2336,14 +2336,14 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                   )}
                   <DropdownMenuItem
                     onSelect={(e) => { e.preventDefault(); triggerUpload(); }}
-                    className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                    className="rounded-xl text-sm font-semibold px-3 py-2.5 min-h-[44px] cursor-pointer flex items-center gap-2.5"
                   >
                     <UploadSimple weight="duotone" className="h-4 w-4 text-primary" />
                     <span>{getPlatform() === "ios" ? t("drive:newMenu.manualFileUpload", "Manual: file upload") : t("drive:newMenu.fileUpload", "File upload")}</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={(e) => { e.preventDefault(); triggerFolderUpload(); }}
-                    className="rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[40px] cursor-pointer flex items-center gap-2.5"
+                    className="rounded-xl text-sm font-semibold px-3 py-2.5 min-h-[44px] cursor-pointer flex items-center gap-2.5"
                   >
                     <FolderSimple weight="duotone" className="h-4 w-4 text-muted-foreground" />
                     <span>{getPlatform() === "ios" ? t("drive:newMenu.manualFolderUpload", "Manual: folder upload") : t("drive:newMenu.folderUpload", "Folder upload")}</span>
@@ -2462,7 +2462,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
           {/* Folders Section */}
           {folders.length > 0 && (
             <div className="space-y-2.5">
-              <h2 className="text-xs font-semibold text-[#444746] dark:text-[#c4c7c5] tracking-wide block">
+              <h2 className="text-[15px] font-semibold text-[#444746] dark:text-[#c4c7c5] tracking-wide block">
                 {folders.length > renderLimit
                   ? t("browser.sections.foldersPartial", { shown: Math.min(folders.length, renderLimit), total: folders.length })
                   : t("browser.sections.folders")}
@@ -2510,7 +2510,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
           {/* Files Section (row-windowed for large folders) */}
           {regularFiles.length > 0 && (
             <div ref={filesSectionRef} className="space-y-2.5">
-              <h2 className="text-xs font-semibold text-[#444746] dark:text-[#c4c7c5] tracking-wide block">
+              <h2 className="text-[15px] font-semibold text-[#444746] dark:text-[#c4c7c5] tracking-wide block">
                 {t("browser.sections.files")}
               </h2>
               {gridRowRange.topSpacer > 0 && (
@@ -2572,7 +2572,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
               <button
                 type="button"
                 onClick={expandRenderBatch}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground px-4 py-2 rounded-lg border border-border/60 bg-background/80 hover:bg-muted/60 transition-colors cursor-pointer"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground px-4 py-2.5 min-h-[44px] rounded-lg border border-border/60 bg-background/80 hover:bg-muted/60 transition-colors cursor-pointer"
               >
                 {t("browser.sections.loadMore", {
                   remaining: folders.length - Math.min(renderLimit, folders.length),
@@ -2595,7 +2595,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
         >
           <table className="w-full table-fixed text-left border-collapse">
             <thead>
-              <tr className="border-b border-border/80 text-[11px] font-semibold text-muted-foreground select-none bg-muted">
+              <tr className="border-b border-border/80 text-[13px] font-semibold text-muted-foreground select-none bg-muted">
                 <th className="py-3 px-3 sm:px-4 w-11 sm:w-12 text-center">
                   <input
                     type="checkbox"
@@ -2689,7 +2689,7 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
             <div className="h-full rounded-xl border border-brand-200/90 bg-white dark:border-white/[0.06] dark:bg-[#141518] px-3.5 pr-3.5 flex items-center justify-between gap-3 shadow-[0_16px_32px_-20px_rgba(15,23,42,0.45)]">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <FolderSimple weight="duotone" className="h-5 w-5 text-primary shrink-0" />
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                <span className="text-[15px] font-bold text-slate-800 dark:text-slate-100 truncate">
                   {internalDrag.previewFile.name}
                 </span>
               </div>
@@ -2704,10 +2704,10 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
                 className="shrink-0"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                <p className="text-[15px] font-semibold text-slate-800 dark:text-slate-100 truncate">
                   {internalDrag.previewFile.name}
                 </p>
-                <p className="text-[11px] text-muted-foreground truncate">
+                <p className="text-[13px] text-muted-foreground truncate">
                   {internalDrag.ids.length > 1 ? t("browser.dragPreview.items", { count: internalDrag.ids.length }) : formatFileSize(internalDrag.previewFile.size)}
                 </p>
               </div>
@@ -2715,14 +2715,14 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
             </div>
           ) : (
             <div className="h-full rounded-2xl border border-slate-200/80 dark:border-white/[0.06] bg-white dark:bg-[#111214] overflow-hidden shadow-[0_20px_40px_-24px_rgba(15,23,42,0.5)]">
-              <div className="flex-1 h-[calc(100%-51px)] min-h-0 bg-slate-50/70 dark:bg-[#0a0a0a] flex items-center justify-center p-4 border-b border-slate-100 dark:border-white/[0.04]">
+              <div className="flex-1 h-[calc(100%-60px)] min-h-0 bg-slate-50/70 dark:bg-[#0a0a0a] flex items-center justify-center p-4 border-b border-slate-100 dark:border-white/[0.04]">
                 <FileIcon name={internalDrag.previewFile.name} mime={internalDrag.previewFile.mime} size="lg" />
               </div>
-              <div className="h-[51px] px-3 py-2.5 bg-white dark:bg-[#111214]">
-                <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+              <div className="h-[60px] px-3 py-2.5 bg-white dark:bg-[#111214]">
+                <p className="text-[15px] font-bold text-slate-800 dark:text-slate-100 truncate leading-snug">
                   {internalDrag.previewFile.name}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                <p className="text-[13px] text-muted-foreground mt-0.5 truncate">
                   {internalDrag.ids.length > 1 ? t("browser.dragPreview.items", { count: internalDrag.ids.length }) : formatFileSize(internalDrag.previewFile.size)}
                 </p>
               </div>
@@ -2736,8 +2736,8 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
       {selectedIds.length > 0 && (
         <div className="fixed bottom-[calc(var(--mobile-dock-clearance)+12px)] md:bottom-[max(1.5rem,var(--safe-area-bottom,0px))] left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 z-50 flex items-center justify-between md:justify-start gap-2 sm:gap-3 h-13 sm:h-12 max-w-[calc(100vw-1.5rem)] bg-card text-foreground pl-2 pr-1.5 rounded-full shadow-2xl ring-1 ring-inset ring-border/85 animate-bulk-bar-in select-none">
           <div className="flex items-center gap-2 min-w-0 pr-3 border-r border-border shrink-0">
-            <span className="h-9 sm:h-8 min-w-9 sm:min-w-8 px-2.5 inline-flex items-center justify-center text-xs font-bold bg-primary rounded-full text-primary-foreground shrink-0 tabular-nums leading-none">{selectedIds.length}</span>
-            <span className="hidden min-[440px]:inline text-xs font-medium whitespace-nowrap text-foreground">{t("browser.bulkBar.selected", { count: selectedIds.length })}</span>
+            <span className="h-9 sm:h-8 min-w-9 sm:min-w-8 px-2.5 inline-flex items-center justify-center text-[13px] font-bold bg-primary rounded-full text-primary-foreground shrink-0 tabular-nums leading-none">{selectedIds.length}</span>
+            <span className="hidden min-[440px]:inline text-[13px] font-medium whitespace-nowrap text-foreground">{t("browser.bulkBar.selected", { count: selectedIds.length })}</span>
           </div>
 
           <div className="flex items-center gap-0.5 sm:gap-1">
@@ -2888,11 +2888,11 @@ export function FileBrowser({ folderPath = "/", mode = "drive", searchQuery = ""
               <div className="space-y-4 select-none">
                 <div className="flex items-center gap-3 border-b dark:border-white/[0.04] pb-3">
                   <FileIcon name={mobileContextFile.name} mime={mobileContextFile.mime} size="sm" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+                  <div className="min-w-0 flex-1">
+                    <p title={mobileContextFile.name} className="text-[15px] font-bold text-slate-800 dark:text-slate-100 truncate">
                       {mobileContextFile.name}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-[13px] text-muted-foreground">
                       {mobileContextFile.mime === "inode/directory" || mobileContextFile.mime === "application/x-directory"
                         ? t("browser.fileType.folder")
                         : formatFileSize(mobileContextFile.size)}

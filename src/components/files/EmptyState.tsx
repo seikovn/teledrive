@@ -77,7 +77,7 @@ export const EmptyState = React.memo(function EmptyState({
         {title}
       </h2>
 
-      <p className="text-xs text-muted-foreground mb-5 leading-relaxed max-w-sm">
+      <p className="text-[13px] text-muted-foreground mb-5 leading-relaxed max-w-sm">
         {subtitle}
       </p>
 
@@ -86,7 +86,7 @@ export const EmptyState = React.memo(function EmptyState({
           {onUploadFiles && (
             <Button
               onClick={onUploadFiles}
-              className="w-full sm:w-auto rounded-full font-semibold px-5 h-10 text-xs shadow-xs cursor-pointer transition-colors"
+              className="w-full sm:w-auto rounded-full font-semibold px-5 h-11 text-sm shadow-xs cursor-pointer transition-colors"
             >
               <UploadSimple weight="bold" className="mr-1.5 h-3.5 w-3.5" />
               {t("browser.emptyState.uploadFiles")}
@@ -98,7 +98,7 @@ export const EmptyState = React.memo(function EmptyState({
                 <Button
                   variant="outline"
                   onClick={onUploadFolder}
-                  className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-10 text-xs border-border bg-card text-foreground hover:bg-muted cursor-pointer transition-colors whitespace-nowrap"
+                  className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-11 text-sm border-border bg-card text-foreground hover:bg-muted cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <FolderPlus weight="duotone" className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                   {t("browser.emptyState.uploadFolder", "Upload Folder")}
@@ -108,7 +108,7 @@ export const EmptyState = React.memo(function EmptyState({
                 <Button
                   variant="outline"
                   onClick={onCreateFolder}
-                  className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-10 text-xs border-border bg-card text-foreground hover:bg-muted cursor-pointer transition-colors whitespace-nowrap"
+                  className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-11 text-sm border-border bg-card text-foreground hover:bg-muted cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <FolderSimplePlus weight="duotone" className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                   {t("browser.emptyState.newFolder")}

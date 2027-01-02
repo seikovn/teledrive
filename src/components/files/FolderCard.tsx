@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
  * folder tiles match pixel-for-pixel in height, padding, radius, and tone.
  */
 export const FOLDER_CARD_BASE_CLASS =
-  "group relative flex flex-row items-center gap-2 min-h-[58px] pl-3 pr-1.5 py-2.5 rounded-xl transition-[background-color,border-color,box-shadow,opacity] duration-150 ease-out cursor-pointer select-none border border-transparent hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "group relative flex flex-row items-center gap-2 min-h-[64px] pl-3 pr-1.5 py-2.5 rounded-xl transition-[background-color,border-color,box-shadow,opacity] duration-150 ease-out cursor-pointer select-none border border-transparent hover:border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 interface FolderCardContentProps {
   name: string;
@@ -42,12 +42,12 @@ export function FolderCardContent({
         )}
       />
       <div className="min-w-0 flex-1">
-        <span className="block text-[13px] sm:text-sm font-medium truncate leading-tight">
+        <span title={name} className="block text-[15px] font-medium truncate leading-snug">
           {name}
         </span>
         <span
           className={cn(
-            "block text-[11px] tabular-nums leading-tight mt-0.5 truncate",
+            "block text-[13px] tabular-nums leading-tight mt-0.5 truncate",
             isSelected ? "text-accent-foreground/80" : "text-muted-foreground"
           )}
         >

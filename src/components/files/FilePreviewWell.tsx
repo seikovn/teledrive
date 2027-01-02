@@ -83,8 +83,8 @@ export function FilePreviewWell({
         // instead of dressing it as a document. Tap converts in preview.
         <div className="flex flex-col items-center gap-1.5 text-muted-foreground pointer-events-none select-none px-2 text-center">
           <ImageIcon weight="duotone" className="h-8 w-8" />
-          <span className="text-[11px] font-semibold leading-tight">HEIC</span>
-          <span className="text-[11px] leading-tight">Chạm để xem ảnh</span>
+          <span className="text-xs font-semibold leading-tight">HEIC</span>
+          <span className="text-xs leading-tight">Chạm để xem ảnh</span>
         </div>
       ) : (
         <div className="w-16 h-20 bg-card rounded-md shadow-xs border border-border/80 p-2 flex flex-col items-center justify-between pointer-events-none select-none">
@@ -153,7 +153,7 @@ export function FileCardFooter({
   return (
     <div className="pl-2.5 pr-1 pt-1.5 pb-2 shrink-0">
       <div className="flex items-center justify-between gap-1 min-w-0">
-        <p className="text-xs font-medium text-foreground truncate leading-tight flex-1 min-w-0 pointer-events-none">
+        <p title={file.name} className="text-[15px] font-medium text-foreground truncate leading-snug flex-1 min-w-0 pointer-events-none">
           {file.name}
         </p>
         <div className="flex items-center gap-0.5 shrink-0">
@@ -190,7 +190,7 @@ export function FileCardFooter({
           </div>
         </div>
       </div>
-      <div className="pr-1.5 mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground tabular-nums leading-tight pointer-events-none">
+      <div className="pr-1.5 mt-0.5 flex items-center justify-between gap-2 text-[13px] text-muted-foreground tabular-nums leading-tight pointer-events-none">
         <span className="inline-flex items-center gap-1 min-w-0">
           <span className="truncate">{formattedSize}</span>
           {file.offline && (

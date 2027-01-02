@@ -46,9 +46,9 @@ export function IosBackupStatusCard() {
   const notStarted=p.needsStart&&!p.running;
   const attention=denied||notStarted||p.failed>0;
   if(!attention){
-    const label=p.paused?`Đã tạm dừng sao lưu · ${p.current}/${p.total} · ${pct(p)}%`
+    const label=p.paused?`Tạm dừng ${p.current}/${p.total} · ${pct(p)}%`
       :p.waitingWifi&&!p.running?`Đang chờ Wi-Fi để sao lưu · ${p.current}/${p.total}`
-      :p.running?`Đang sao lưu ${p.current}/${p.total} file đã xác nhận · ${pct(p)}%`
+      :p.running?`Sao lưu ${p.current}/${p.total} · ${pct(p)}%`
       :p.total?`Đã sao lưu ${p.current}/${p.total} file · TeleDrive Storage · /iPhone Backup`
       :"Sao lưu iPhone · TeleDrive Storage · /iPhone Backup";
     return <section aria-label="Trạng thái sao lưu iPhone" className="flex items-center gap-2 rounded-xl border border-border/60 bg-muted/40 px-3 py-1.5">
@@ -57,7 +57,7 @@ export function IosBackupStatusCard() {
         <span className="flex items-center gap-2 text-[13px] tabular-nums">
           <span aria-hidden="true" className={p.running?"text-[#0b57d0] font-bold":"text-muted-foreground"}>{p.running?"↑":p.paused?"⏸":"✓"}</span>
           <span className="truncate">{label}</span>
-          <span className="text-xs text-primary shrink-0 ml-auto">Chi tiết ›</span>
+          <span className="text-[13px] text-primary shrink-0 ml-auto">Chi tiết ›</span>
         </span>
         {(p.running||p.paused)&&<span className="block h-1 rounded bg-background overflow-hidden mt-1"><span className="block h-full bg-[#0b57d0] transition-all" style={{width:`${pct(p)}%`}}/></span>}
       </button>
@@ -69,13 +69,13 @@ export function IosBackupStatusCard() {
   const title=denied?"Chưa có quyền ảnh — sao lưu chưa chạy":notStarted?"Sao lưu ảnh/video iPhone chưa bắt đầu":`Sao lưu có ${p.failed} file lỗi`;
   return <section aria-label="Trạng thái sao lưu iPhone" className="rounded-2xl border-2 border-destructive/50 bg-destructive/5 dark:bg-destructive/10 p-4 space-y-3">
     <button type="button" onClick={()=>setOpen(true)} className="w-full text-left min-h-11 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
-      <span className="flex items-baseline justify-between gap-3"><b className="text-base">⚠️ {title}</b><span className="text-xs text-primary shrink-0">Chi tiết ›</span></span>
+      <span className="flex items-baseline justify-between gap-3"><b className="text-base">⚠️ {title}</b><span className="text-[13px] text-primary shrink-0">Chi tiết ›</span></span>
       <span className="block text-sm text-muted-foreground mt-1 tabular-nums">
         {denied?"Cho phép TeleDrive truy cập “Tất cả ảnh” để tự sao lưu toàn bộ thư viện, không chọn thủ công."
           :notStarted?"Nhấn Upload → cho phép truy cập ảnh → toàn bộ ảnh/video tự tải lên TeleDrive Storage · /iPhone Backup."
           :`${p.current}/${p.total} file đã được Telegram xác nhận · ${pct(p)}% · lỗi ${p.failed} file — chạm để xem tên file và lý do.`}
       </span>
-      {p.lastError&&<span className="block text-xs text-destructive mt-1 break-all [overflow-wrap:anywhere]">Lỗi gần nhất: {p.lastError}</span>}
+      {p.lastError&&<span className="block text-[13px] text-destructive mt-1 break-all [overflow-wrap:anywhere]">Lỗi gần nhất: {p.lastError}</span>}
     </button>
     <div className="flex gap-2 flex-wrap">
       {notStarted&&<Button className="min-h-11" onClick={()=>void startIosAutoBackup()}>⬆ Upload — bắt đầu sao lưu</Button>}
@@ -91,7 +91,7 @@ export function IosBackupStatusCard() {
 export function IosBackupHeaderProgress() {
   const p=useIosBackupProgress(); const [open,setOpen]=useState(false);
   if(!active(p)||!p) return null;
-  return <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-3 py-2 text-xs shrink-0">
+  return <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-muted/50 px-3 py-2 text-[13px] shrink-0">
     <button type="button" onClick={()=>setOpen(true)} className="flex-1 min-w-0 min-h-11 text-left cursor-pointer">
       <span className="block truncate tabular-nums">📷 {p.paused?"Đã tạm dừng":p.waitingWifi&&!p.running?"Chờ Wi-Fi":p.needsStart&&!p.running?"Chưa bắt đầu sao lưu":`Đang sao lưu ${p.current}/${p.total} · ${pct(p)}%`}{p.failed?` · lỗi ${p.failed}`:""}</span>
       {(p.running||p.paused)&&<span className="block h-1 rounded bg-background overflow-hidden mt-1"><span className="block h-full bg-primary" style={{width:`${pct(p)}%`}}/></span>}

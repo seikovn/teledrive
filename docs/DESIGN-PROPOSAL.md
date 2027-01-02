@@ -113,8 +113,9 @@ Nhóm inset list kiểu iOS, mỗi nhóm một việc:
 - Màu: Drive Cobalt `#0b57d0` (dark `#a8c7fa`), nền Porcelain `#f8fafd`,
   sheet trắng, dark True AMOLED `#000000` → `#0a0a0a` → `#111214`;
   trạng thái emerald/amber/coral chỉ cho feedback.
-- Chữ: Inter/system, thang 11/12/13/14/18px, tiêu đề 600,
-  metadata 400 màu slate; input điện thoại 16px chống zoom.
+- Chữ: Inter/system; Home/Files/Gallery tên file 15px, chữ phụ 13px,
+  chip/tab trong trang 14–15px, menu 14px, nhãn tab bar 12px (giữ gọn);
+  Settings giữ nguyên thang hiện tại; input điện thoại 16px chống zoom.
 - Khoảng cách bước 4px; radius 12px control, 16–20px sheet, pill tròn.
 - Bóng chỉ cho vật nổi thật (FAB, dialog, banner, toast);
   hàng file phẳng, hairline 1px.

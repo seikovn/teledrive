@@ -109,7 +109,7 @@ export function MobileBottomNav() {
                   className="relative h-5 w-5 shrink-0"
                 />
                 {item.path==="/drive/home"&&backupErrorCount>0&&<span aria-hidden="true" className="absolute top-0.5 right-[calc(50%-24px)] z-10 min-w-5 rounded-full bg-destructive px-1 py-0.5 text-center text-[10px] font-bold leading-none text-white tabular-nums">{backupErrorCount>99?"99+":backupErrorCount}</span>}
-                <span className="relative text-[11px] leading-none font-medium tracking-tight truncate max-w-full px-1 mt-0.5">
+                <span className="relative text-xs leading-none font-medium tracking-tight truncate max-w-full px-1 mt-0.5">
                   {item.label}
                 </span>
               </Link>

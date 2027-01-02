@@ -25,7 +25,7 @@ export interface MobileUploadFabProps {
 }
 
 const itemClass =
-  "rounded-xl text-xs font-semibold px-3 py-2.5 min-h-[44px] cursor-pointer flex items-center gap-2.5";
+  "rounded-xl text-sm font-semibold px-3 py-2.5 min-h-[44px] cursor-pointer flex items-center gap-2.5";
 
 /**
  * Persistent, obvious upload entry on mobile (Home/Files/Gallery).
@@ -50,7 +50,7 @@ export function MobileUploadFab({ variant = "drive", onNewFolder }: MobileUpload
     <DropdownMenuContent align="end" side="top" sideOffset={10} className="w-60 rounded-2xl p-1.5">
       {isIos && (
         <>
-          <DropdownMenuLabel className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <DropdownMenuLabel className="px-3 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {t("newMenu.manualUpload", "Manual upload")}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />

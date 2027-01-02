@@ -451,7 +451,7 @@ export default function GalleryPage() {
   const tileRadiusClass = COLUMN_TILE_RADIUS[columns];
 
   return (
-    <div className="px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-5 select-none">
+    <div className="px-4 pt-4 pb-40 sm:px-6 sm:py-6 space-y-5 select-none">
       <MobileUploadFab variant="gallery" />
       {/* Unified Toolbar Header: Title left, inline underline switcher + density toggle right */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-border/70">
@@ -474,7 +474,7 @@ export default function GalleryPage() {
             <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">
               {selectedAlbum ? selectedAlbum.title : t("gallery.title", "Gallery")}
             </h1>
-            <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+            <span className="text-[13px] text-muted-foreground tabular-nums shrink-0">
               {selectedAlbum
                 ? t("gallery.itemCount", {
                     count: selectedAlbum.count,
@@ -510,7 +510,7 @@ export default function GalleryPage() {
                   aria-selected={isActive}
                   onClick={() => changeTab(tab.id)}
                   className={cn(
-                    "relative px-3 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring rounded-t-lg",
+                    "relative px-2.5 sm:px-3 py-2.5 text-[15px] font-medium whitespace-nowrap transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring rounded-t-lg",
                     isActive
                       ? "text-primary font-semibold"
                       : "text-muted-foreground hover:text-foreground"
@@ -532,7 +532,7 @@ export default function GalleryPage() {
                   variant="ghost"
                   size="sm"
                   onClick={handleToggleSelectAll}
-                  className="h-9 rounded-full px-3 text-xs font-medium text-primary hover:bg-accent/50 cursor-pointer whitespace-nowrap"
+                  className="h-9 rounded-full px-3 text-[13px] font-medium text-primary hover:bg-accent/50 cursor-pointer whitespace-nowrap"
                 >
                   {allFilteredSelected
                     ? t("gallery.deselectAll", "Clear")
@@ -561,7 +561,7 @@ export default function GalleryPage() {
                     : t("gallery.selectItems", "Select photos")
                 }
                 className={cn(
-                  "h-9 w-9 sm:w-auto sm:px-3 rounded-full gap-1.5 text-xs font-medium cursor-pointer shrink-0",
+                  "h-9 w-9 sm:w-auto sm:px-3 rounded-full gap-1.5 text-[13px] font-medium cursor-pointer shrink-0",
                   selectMode
                     ? "bg-accent text-accent-foreground hover:bg-accent/90"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -605,7 +605,7 @@ export default function GalleryPage() {
                         key={opt}
                         onSelect={() => setColumns(opt, { showIndicator: true })}
                         className={cn(
-                          "flex items-center justify-between gap-2 px-3 py-2 min-h-[38px] text-xs font-medium rounded-xl cursor-pointer",
+                          "flex items-center justify-between gap-2 px-3 py-2 min-h-[40px] text-[13px] font-medium rounded-xl cursor-pointer",
                           isActive
                             ? "bg-accent text-accent-foreground font-semibold"
                             : "text-foreground hover:bg-muted"
@@ -628,7 +628,7 @@ export default function GalleryPage() {
                     );
                   })}
                   <DropdownMenuSeparator className="-mx-1.5 my-1 bg-border/70" />
-                  <p className="px-3 py-1 text-[11px] text-muted-foreground leading-snug select-none">
+                  <p className="px-3 py-1 text-xs text-muted-foreground leading-snug select-none">
                     {t("gallery.pinchHint", "Pinch gallery to zoom")}
                   </p>
                 </DropdownMenuContent>
@@ -650,7 +650,7 @@ export default function GalleryPage() {
             {/* Smart Collections — compact horizontal editorial cards */}
             {smartAlbums.length > 0 && (
               <section className="space-y-3">
-                <h2 className="text-xs font-semibold text-muted-foreground tracking-wide">
+                <h2 className="text-[13px] font-semibold text-muted-foreground tracking-wide">
                   {t("gallery.smartAlbum", "Smart")}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -680,10 +680,10 @@ export default function GalleryPage() {
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-foreground truncate">
+                          <p title={album.title} className="text-[15px] font-medium text-foreground truncate leading-snug">
                             {album.title}
                           </p>
-                          <p className="text-xs text-muted-foreground tabular-nums">
+                          <p className="text-[13px] text-muted-foreground tabular-nums">
                             {t("gallery.itemCount", {
                               count: album.count,
                               defaultValue: album.count === 1 ? "1 item" : "{{count}} items",
@@ -700,7 +700,7 @@ export default function GalleryPage() {
             {/* Folder Albums — crisp cover grid */}
             {folderAlbums.length > 0 && (
               <section className="space-y-3">
-                <h2 className="text-xs font-semibold text-muted-foreground tracking-wide">
+                <h2 className="text-[13px] font-semibold text-muted-foreground tracking-wide">
                   {t("home.folders.title", "Folders")}
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3 sm:gap-4">
@@ -731,11 +731,11 @@ export default function GalleryPage() {
                         </div>
                         <div className="mt-2 flex items-center gap-1.5 min-w-0">
                           <FolderSimple weight="duotone" className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <p className="text-sm font-medium text-foreground truncate">
+                          <p title={album.title} className="text-[15px] font-medium text-foreground truncate leading-snug">
                             {album.title}
                           </p>
                         </div>
-                        <p className="text-xs text-muted-foreground tabular-nums">
+                        <p className="text-[13px] text-muted-foreground tabular-nums">
                           {t("gallery.itemCount", {
                             count: album.count,
                             defaultValue: album.count === 1 ? "1 item" : "{{count}} items",
@@ -761,7 +761,7 @@ export default function GalleryPage() {
             <div
               role="status"
               aria-live="polite"
-              className="pointer-events-none fixed top-[calc(var(--safe-area-top,0px)+4.75rem)] md:top-[calc(var(--topbar-height)+var(--safe-area-top,0px)+1rem)] left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-full bg-card/95 border border-border/80 shadow-lg text-xs font-semibold text-foreground tabular-nums animate-fade-in"
+              className="pointer-events-none fixed top-[calc(var(--safe-area-top,0px)+4.75rem)] md:top-[calc(var(--topbar-height)+var(--safe-area-top,0px)+1rem)] left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-full bg-card/95 border border-border/80 shadow-lg text-[13px] font-semibold text-foreground tabular-nums animate-fade-in"
             >
               {t("gallery.columnOption", {
                 count: columns,
@@ -785,11 +785,11 @@ export default function GalleryPage() {
                   style={{ height: GALLERY_HEADER_ROW_HEIGHT }}
                   className="py-1.5 flex items-center gap-3 bg-surface"
                 >
-                  <h2 className="text-[13px] font-semibold text-foreground shrink-0">
+                  <h2 className="text-[15px] font-semibold text-foreground shrink-0">
                     {row.label}
                   </h2>
                   <span className="h-px flex-1 bg-border/70" aria-hidden="true" />
-                  <span className="text-[11px] font-medium text-muted-foreground tabular-nums shrink-0">
+                  <span className="text-[13px] font-medium text-muted-foreground tabular-nums shrink-0">
                     {row.count}
                   </span>
                 </div>
@@ -843,7 +843,7 @@ export default function GalleryPage() {
                             ) : (
                               <Images weight="duotone" className="h-6 w-6 text-muted-foreground" />
                             )}
-                            <span className="absolute inset-x-2 bottom-2 text-[11px] text-muted-foreground truncate text-center leading-tight">
+                            <span title={item.name} className="absolute inset-x-2 bottom-2 text-xs text-muted-foreground truncate text-center leading-tight">
                               {item.name}
                             </span>
                           </div>
@@ -880,7 +880,7 @@ export default function GalleryPage() {
                           </span>
                         )}
 
-                        <span className="pointer-events-none hidden sm:block absolute inset-x-0 bottom-0 px-2 py-1.5 text-left text-[11px] text-white truncate bg-gradient-to-t from-black/75 to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
+                        <span className="pointer-events-none hidden sm:block absolute inset-x-0 bottom-0 px-2 py-1.5 text-left text-xs text-white truncate bg-gradient-to-t from-black/75 to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
                           {item.name}
                         </span>
                       </button>
@@ -899,10 +899,10 @@ export default function GalleryPage() {
           {selectedIds.length > 0 && (
             <div className="fixed bottom-[calc(var(--mobile-dock-clearance)+12px)] md:bottom-[max(1.5rem,var(--safe-area-bottom,0px))] left-3 right-3 md:left-1/2 md:right-auto md:-translate-x-1/2 z-50 flex items-center justify-between md:justify-start gap-2 sm:gap-3 h-13 sm:h-12 max-w-[calc(100vw-1.5rem)] bg-card text-foreground pl-2 pr-1.5 rounded-full shadow-2xl ring-1 ring-inset ring-border/85 animate-bulk-bar-in select-none">
               <div className="flex items-center gap-2 min-w-0 pr-3 border-r border-border shrink-0">
-                <span className="h-9 sm:h-8 min-w-9 sm:min-w-8 px-2.5 inline-flex items-center justify-center text-xs font-bold bg-primary rounded-full text-primary-foreground shrink-0 tabular-nums leading-none">
+                <span className="h-9 sm:h-8 min-w-9 sm:min-w-8 px-2.5 inline-flex items-center justify-center text-[13px] font-bold bg-primary rounded-full text-primary-foreground shrink-0 tabular-nums leading-none">
                   {selectedIds.length}
                 </span>
-                <span className="hidden min-[440px]:inline text-xs font-medium whitespace-nowrap text-foreground">
+                <span className="hidden min-[440px]:inline text-[13px] font-medium whitespace-nowrap text-foreground">
                   {t("browser.bulkBar.selected", {
                     count: selectedIds.length,
                     defaultValue: "selected",
@@ -1001,7 +1001,7 @@ function GalleryEmptyState({
         <h2 className="text-base font-semibold text-foreground">
           {t("gallery.emptyTitle", "Your gallery is empty")}
         </h2>
-        <p className="text-xs text-muted-foreground leading-relaxed">
+        <p className="text-[13px] text-muted-foreground leading-relaxed">
           {t(
             "gallery.emptyBody",
             "Photos and videos uploaded anywhere in TeleDrive automatically appear here, organized by date and albums."
@@ -1013,7 +1013,7 @@ function GalleryEmptyState({
           <>
             <Button
               onClick={() => void startIosAutoBackup()}
-              className="rounded-full h-10 px-5 text-xs font-semibold cursor-pointer"
+              className="rounded-full h-11 px-5 text-sm font-semibold cursor-pointer"
             >
               <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
               {t("newMenu.uploadBackup", "Upload — back up photos & videos")}
@@ -1021,7 +1021,7 @@ function GalleryEmptyState({
             <Button
               variant="outline"
               onClick={onUpload}
-              className="rounded-full h-10 px-5 text-xs font-medium cursor-pointer"
+              className="rounded-full h-11 px-5 text-sm font-medium cursor-pointer"
             >
               {t("newMenu.manualPhotoUpload", "Manual: photos & videos")}
             </Button>
@@ -1029,7 +1029,7 @@ function GalleryEmptyState({
         ) : (
           <Button
             onClick={onUpload}
-            className="rounded-full h-10 px-5 text-xs font-semibold cursor-pointer"
+            className="rounded-full h-11 px-5 text-sm font-semibold cursor-pointer"
           >
             <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
             {t("gallery.uploadMedia", "Upload photos")}
@@ -1038,7 +1038,7 @@ function GalleryEmptyState({
         <Button
           variant="outline"
           onClick={onOpenFiles}
-          className="rounded-full h-10 px-5 text-xs font-medium cursor-pointer"
+          className="rounded-full h-11 px-5 text-sm font-medium cursor-pointer"
         >
           {t("home.openFiles", "Open files")}
         </Button>

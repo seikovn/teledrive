@@ -237,9 +237,9 @@ One restrained blue accent drives orientation and action across a near-neutral c
 ### Hierarchy
 - **Headline** (600, `18px`, line-height `1.35`, tracking `-0.01em`): Empty-state headers and major view section headings.
 - **Dialog Title** (600, `15px` mobile / `16px` desktop, line-height `1.375`, tracking `-0.01em`): Modal headers with trailing clearance (`32px`) for the circular close button.
-- **Body** (400–500, `14px`, line-height `1.5`, tracking `0em`): Default UI text, sidebar links, table filenames, and button labels. Mobile text inputs stay at `16px` to prevent unwanted OS zoom on focus.
+- **Body** (400–500, `14px`, line-height `1.5`, tracking `0em`): Default UI text, sidebar links, and button labels. Home/Files/Gallery filenames and folder names are `15px`; in-page tabs/chips `14–15px`. Mobile text inputs stay at `16px` to prevent unwanted OS zoom on focus.
 - **Markdown Body** (400, `15px`, line-height `1.72`, `word-break: break-word`): Long-form preview prose with `2em` / `1.5em` / `1.25em` H1–H3 steps and bottom hairline rules on H1–H2.
-- **Label** (500–600, `12px`–`13px`, line-height `1.35`): Table column headers, dialog descriptions, card metadata, menu items, and badge counts.
+- **Label** (500–600, `13px` secondary / `14px` menus, line-height `1.35`): Table column headers, card metadata (size · date), and badge counts; file action menus `14px`. Settings keeps its existing scale.
 - **Micro-Label** (600, `11px`, line-height `1.3`, tracking `0.02em`): Uppercase quick-search section headers, sidebar item badges, and subtle folder counts. Avoid shrinking functional text below the `11px` floor.
 - **Monospace** (400–600, `13px`, line-height `1.6`): Code previews, line-number gutters, IDs, and `<kbd>` shortcut hints.
 

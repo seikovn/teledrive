@@ -278,7 +278,7 @@ export default function HomePage() {
   const greetingName = displayName?.trim().split(/\s+/)[0];
 
   return (
-    <div className="px-4 pt-4 pb-24 sm:px-6 sm:py-6 space-y-5 sm:space-y-6 select-none">
+    <div className="px-4 pt-4 pb-40 sm:px-6 sm:py-6 space-y-5 sm:space-y-6 select-none">
       <MobileUploadFab />
       {/* Header row — shared horizontal datum & hairline across every Drive view */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-3 border-b border-border/70">
@@ -298,7 +298,7 @@ export default function HomePage() {
             variant="outline"
             size="sm"
             onClick={() => navigate("/drive/my-drive")}
-            className="rounded-full h-9 px-4 text-xs font-medium cursor-pointer"
+            className="rounded-full h-9 px-4 text-[13px] font-medium cursor-pointer"
           >
             <HardDrives weight="duotone" className="h-4 w-4 mr-1.5" />
             {t("home.openFiles", "Open files")}
@@ -306,7 +306,7 @@ export default function HomePage() {
           <Button
             size="sm"
             onClick={() => window.dispatchEvent(new Event("teledrive-trigger-upload"))}
-            className="rounded-full h-9 px-4 text-xs font-semibold cursor-pointer"
+            className="rounded-full h-9 px-4 text-[13px] font-semibold cursor-pointer"
           >
             <UploadSimple weight="bold" className="h-3.5 w-3.5 mr-1.5" />
             {t("newMenu.fileUpload", "File upload")}
@@ -329,12 +329,12 @@ export default function HomePage() {
                   key={chip.path}
                   type="button"
                   onClick={() => ("onClick" in chip && chip.onClick ? chip.onClick() : navigate(chip.path))}
-                  className="inline-flex items-center gap-2 h-11 sm:h-9 px-3.5 rounded-full bg-muted/80 hover:bg-accent/55 border border-border/70 text-[13px] font-medium text-foreground transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="inline-flex items-center gap-2 h-11 sm:h-9 px-3.5 rounded-full bg-muted/80 hover:bg-accent/55 border border-border/70 text-sm font-medium text-foreground transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <Icon weight="duotone" className="h-4 w-4 text-muted-foreground" />
                   <span>{chip.label}</span>
                   {typeof chip.count === "number" && chip.count > 0 && (
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                    <span className="text-[13px] text-muted-foreground tabular-nums">
                       {chip.count}
                     </span>
                   )}
@@ -346,11 +346,11 @@ export default function HomePage() {
           {recentPhotos.length > 0 && (
             <section aria-labelledby="home-photos-heading" className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 id="home-photos-heading" className="text-sm font-semibold text-foreground">
+                <h2 id="home-photos-heading" className="text-[15px] sm:text-base font-semibold text-foreground">
                   {t("home.photos.title", "Recent photos")}
                 </h2>
                 <button type="button" onClick={() => navigate("/drive/gallery")}
-                  className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-xs font-medium text-primary hover:underline cursor-pointer">
+                  className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-[13px] font-medium text-primary hover:underline cursor-pointer">
                   <span>{t("home.seeAll", "See all")}</span>
                   <CaretRight weight="bold" className="h-3.5 w-3.5" />
                 </button>
@@ -370,7 +370,7 @@ export default function HomePage() {
                       ) : (
                         <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground">
                           <ImageIcon weight="duotone" className="h-6 w-6" />
-                          <span className="text-[11px] font-semibold">{ext}</span>
+                          <span className="text-[13px] font-semibold">{ext}</span>
                         </span>
                       )}
                       {isGalleryVideo(file) && <VideoCornerBadge className="absolute bottom-1.5 left-1.5" />}
@@ -386,14 +386,14 @@ export default function HomePage() {
             <div className="flex items-center justify-between gap-2">
               <h2
                 id="home-recent-heading"
-                className="text-sm font-semibold text-foreground"
+                className="text-[15px] sm:text-base font-semibold text-foreground"
               >
                 {t("home.recent.title", "Recent")}
               </h2>
               <button
                 type="button"
                 onClick={() => navigate("/drive/recent")}
-                className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-xs font-medium text-primary hover:underline cursor-pointer"
+                className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-[13px] font-medium text-primary hover:underline cursor-pointer"
               >
                 <span>{t("home.seeAll", "See all")}</span>
                 <CaretRight weight="bold" className="h-3.5 w-3.5" />
@@ -402,17 +402,17 @@ export default function HomePage() {
 
             {recentFiles.length === 0 ? (
               <div className="p-8 rounded-2xl bg-muted/45 border border-dashed border-border text-center space-y-3">
-                <p className="text-sm font-medium text-foreground">
+                <p className="text-[15px] font-medium text-foreground">
                   {t("home.recent.emptyTitle", "No recent files yet")}
                 </p>
-                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                <p className="text-[13px] text-muted-foreground max-w-sm mx-auto">
                   {t("home.recent.emptyBody", "Upload photos, videos, or documents to see them here instantly.")}
                 </p>
                 {/* Same 3 actions as the Files empty state (original layout) */}
                 <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5 justify-center max-w-xs sm:max-w-none mx-auto pt-1">
                   <Button
                     onClick={() => window.dispatchEvent(new Event("teledrive-trigger-upload"))}
-                    className="w-full sm:w-auto rounded-full font-semibold px-5 h-10 text-xs shadow-xs cursor-pointer"
+                    className="w-full sm:w-auto rounded-full font-semibold px-5 h-11 text-sm shadow-xs cursor-pointer"
                   >
                     <UploadSimple weight="bold" className="mr-1.5 h-3.5 w-3.5" />
                     {t("newMenu.fileUpload", "File upload")}
@@ -423,7 +423,7 @@ export default function HomePage() {
                       onClick={() =>
                         window.dispatchEvent(new Event("teledrive-trigger-folder-upload"))
                       }
-                      className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-10 text-xs border-border bg-card text-foreground hover:bg-muted cursor-pointer whitespace-nowrap"
+                      className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-11 text-sm border-border bg-card text-foreground hover:bg-muted cursor-pointer whitespace-nowrap"
                     >
                       <FolderPlus weight="duotone" className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                       {tf("browser.emptyState.uploadFolder", "Upload Folder")}
@@ -431,7 +431,7 @@ export default function HomePage() {
                     <Button
                       variant="outline"
                       onClick={() => setCreateFolderOpen(true)}
-                      className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-10 text-xs border-border bg-card text-foreground hover:bg-muted cursor-pointer whitespace-nowrap"
+                      className="flex-1 sm:flex-initial rounded-full font-medium px-4 h-11 text-sm border-border bg-card text-foreground hover:bg-muted cursor-pointer whitespace-nowrap"
                     >
                       <FolderSimplePlus weight="duotone" className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                       {tf("browser.emptyState.newFolder", "New Folder")}
@@ -498,14 +498,14 @@ export default function HomePage() {
               <div className="flex items-center justify-between gap-2">
                 <h2
                   id="home-folders-heading"
-                  className="text-sm font-semibold text-foreground"
+                  className="text-[15px] sm:text-base font-semibold text-foreground"
                 >
                   {t("home.folders.title", "Folders")}
                 </h2>
                 <button
                   type="button"
                   onClick={() => navigate("/drive/my-drive")}
-                  className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-xs font-medium text-primary hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-0.5 min-h-11 sm:min-h-0 px-2 -mr-2 text-[13px] font-medium text-primary hover:underline cursor-pointer"
                 >
                   <span>{t("home.seeAll", "See all")}</span>
                   <CaretRight weight="bold" className="h-3.5 w-3.5" />
@@ -573,7 +573,7 @@ export default function HomePage() {
                 )}
               </div>
               <div className="min-w-0 space-y-0.5 flex-1">
-                <h2 className="text-sm font-semibold text-foreground leading-snug">
+                <h2 className="text-[15px] sm:text-base font-semibold text-foreground leading-snug">
                   {backupActive
                     ? t("home.backup.runningTitle", "Backing up to Telegram")
                     : backupFailed
@@ -582,7 +582,7 @@ export default function HomePage() {
                         ? t("home.backup.readyTitle", "Backed up")
                         : t("home.backup.setupTitle", "Protect your folders")}
                 </h2>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-[13px] text-muted-foreground leading-relaxed">
                   {backupActive
                     ? backupTotal > 0
                       ? t("home.backup.runningBody", "{{uploaded}} of {{total}} files uploaded", {
@@ -607,7 +607,7 @@ export default function HomePage() {
 
             {backupActive && <Progress value={backupProgressPct} className="h-1.5" />}
 
-            <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/60 text-xs text-muted-foreground tabular-nums">
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-border/60 text-[13px] text-muted-foreground tabular-nums">
               <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
                 <span
                   className={cn(
@@ -658,21 +658,21 @@ export default function HomePage() {
             <div className="flex items-baseline justify-between gap-2">
               <h2
                 id="home-storage-heading"
-                className="text-sm font-semibold text-foreground"
+                className="text-[15px] sm:text-base font-semibold text-foreground"
               >
                 {t("home.storage.title", "Storage")}
               </h2>
               <button
                 type="button"
                 onClick={() => navigate("/settings?section=storage")}
-                className="text-xs font-medium text-primary hover:underline cursor-pointer shrink-0"
+                className="text-[13px] font-medium text-primary hover:underline cursor-pointer shrink-0"
               >
                 {t("home.storage.details", "Details")}
               </button>
             </div>
 
-            <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
-              <span className="font-semibold text-foreground text-sm">
+            <div className="flex items-baseline justify-between gap-2 text-[13px] tabular-nums">
+              <span className="font-semibold text-foreground text-base">
                 {formatFileSize(breakdown.totalBytes)}
               </span>
               <span className="text-muted-foreground">

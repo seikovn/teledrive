@@ -57,7 +57,7 @@
       "trash": "Trash",
       "archived": "Archived",
       "backups": "Backups",
-      "myDrive": "My Drive",
+      "myDrive": "Files",
       "searchResults": "Search results for \"{{query}}\""
     },
     "systemApp": {
