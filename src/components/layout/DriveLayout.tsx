@@ -819,7 +819,7 @@ export default function DriveLayout() {
       dropTarget: string | null;
     }> = [
       { label: t("nav.home", "Home"),      icon: House,      path: "/drive/home",      badge: null, dropTarget: null },
-      { label: t("nav.myDrive"),           icon: HardDrives, path: "/drive/my-drive",  badge: totalCount, dropTarget: "nav:/drive/my-drive" },
+      { label: t("nav.filesShort", "Files"), icon: HardDrives, path: "/drive/my-drive",  badge: totalCount, dropTarget: "nav:/drive/my-drive" },
       { label: t("nav.gallery", "Gallery"), icon: Images,    path: "/drive/gallery",   badge: null, dropTarget: null },
       { label: t("nav.recent"),            icon: Clock,      path: "/drive/recent",    badge: null, dropTarget: null },
       { label: t("nav.linkedChats", "Linked chats"), icon: UsersThree, path: "/drive/linked-chats", badge: null, dropTarget: null },
@@ -851,7 +851,7 @@ export default function DriveLayout() {
     }
     if (path === "/drive/home") return t("nav.home", "Home");
     if (path === "/drive/gallery") return t("nav.gallery", "Gallery");
-    if (path === "/drive/my-drive") return t("nav.myDrive");
+    if (path === "/drive/my-drive") return t("nav.filesShort", "Files");
     if (path === "/drive/starred") return t("nav.starred");
     if (path === "/drive/recent") return t("nav.recent");
     if (path === "/drive/archived") return t("nav.archived");

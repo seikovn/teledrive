@@ -11,7 +11,6 @@ import {
   FolderPlus,
   FolderSimplePlus,
   HardDrives,
-  Images,
   PaperPlaneTilt,
   PushPin,
   ShieldWarning,
@@ -235,8 +234,8 @@ export default function HomePage() {
   };
 
   const quickChips = [
-    { label: t("nav.myDrive", "My Drive"), icon: HardDrives, path: "/drive/my-drive", count: null },
-    { label: t("nav.gallery", "Gallery"), icon: Images, path: "/drive/gallery", count: null },
+    // My Drive (= Files tab) and Gallery already live in the tab bar;
+    // repeating them as chips made Home/Files/My Drive feel duplicated.
     { label: t("nav.starred", "Starred"), icon: Star, path: "/drive/starred", count: starredCount },
     { label: t("nav.recent", "Recent"), icon: Clock, path: "/drive/recent", count: null },
     ...(hasFromTelegram
@@ -391,7 +390,7 @@ export default function HomePage() {
                           openPreview(file);
                         }
                       }}
-                      className="group relative flex flex-col w-[210px] lg:w-auto h-48 sm:h-52 shrink-0 snap-start rounded-2xl bg-card border border-border/85 hover:border-border hover:shadow-md overflow-hidden text-left transition-[background-color,border-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group relative flex flex-col w-[168px] lg:w-auto h-40 sm:h-52 shrink-0 snap-start rounded-2xl bg-card border border-border/85 hover:border-border hover:shadow-md overflow-hidden text-left transition-[background-color,border-color,box-shadow] duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {/* Shared unobstructed top preview well */}
                       <FilePreviewWell
